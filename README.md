@@ -4,7 +4,7 @@
   <img src="docs/icon-256.png" width="128" alt="pgvz-editor icon">
 </p>
 
-**pgvz-editor v0.0.1** · A portable Windows save editor for **植物娘大战僵尸 (Plants Girls vs. Zombies) 1.3.1**.
+**pgvz-editor v0.0.1** · A portable Windows save editor for **植物娘大战僵尸 (Plants Girls vs. Zombies)**.
 
 The profile format was reconstructed from the shipped `Lawn.dll` and its Portable PDB — not guessed. The editor validates the entire v16 profile, changes only documented fields, and reads the file back after every write.
 
