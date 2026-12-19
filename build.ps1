@@ -1,0 +1,36 @@
+param(
+    [string]$Python = "python",
+    [string]$PyInstallerArgs = ""
+)
+
+$ErrorActionPreference = "Stop"
+Set-Location -LiteralPath $PSScriptRoot
+
+if (-not (Test-Path -LiteralPath "assets\pgvz-editor.ico")) {
+    throw "Missing assets\pgvz-editor.ico"
+}
+
+$arguments = @(
+    "-m", "PyInstaller",
+    "--noconfirm", "--clean", "--onefile", "--windowed",
+    "--name", "pgvz-editor",
+    "--icon", "assets\pgvz-editor.ico",
+    "--add-data", "assets;assets",
+    "--version-file", "version_info.txt",
+    "--distpath", "dist",
+    "--workpath", "build\pyinstaller",
+    "--specpath", "build",
+    "save_editor_gui.py"
+)
+
+if ($PyInstallerArgs) {
+    $extra = $PyInstallerArgs -split "\s+" | Where-Object { $_ }
+    & $Python @($extra + $arguments)
+} else {
+    & $Python @arguments
+}
+if ($LASTEXITCODE -ne 0) {
+    throw "PyInstaller failed with exit code $LASTEXITCODE"
+}
+
+Write-Host "Built: $PSScriptRoot\dist\pgvz-editor.exe"
