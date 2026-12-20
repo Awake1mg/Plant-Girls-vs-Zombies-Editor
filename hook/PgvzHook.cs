@@ -645,6 +645,7 @@ namespace PgvzEditorHook
         {
             var sb = new StringBuilder(512);
             sb.AppendLine("protocol=1");
+            sb.AppendLine("pid=" + System.Diagnostics.Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("ready=" + (_ready ? "1" : "0"));
             sb.AppendLine("board=" + (_boardReady ? "1" : "0"));
             sb.AppendLine("seq=" + _lastSeq.ToString(CultureInfo.InvariantCulture));

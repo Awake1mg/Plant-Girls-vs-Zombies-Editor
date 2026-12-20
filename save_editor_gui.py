@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-__version__ = "0.0.3"
+__version__ = "0.0.2"
 APP_NAME = "Plant Girls vs Zombies Editor"
 
 try:

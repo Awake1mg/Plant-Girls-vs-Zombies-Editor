@@ -21,7 +21,7 @@ class LiveEditorTests(unittest.TestCase):
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_PUMPKIN], "南瓜壳")
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_IMITATER], "模仿者")
         self.assertEqual(set(live_editor.PATTERNS.values()), {"single", "uniform", "random"})
-        self.assertEqual(save_editor_gui.__version__, "0.0.3")
+        self.assertEqual(save_editor_gui.__version__, "0.0.2")
         self.assertEqual(save_editor_gui.APP_NAME, "Plant Girls vs Zombies Editor")
 
     def test_command_channel_roundtrip(self) -> None:
@@ -61,6 +61,24 @@ class LiveEditorTests(unittest.TestCase):
             "Mono.Cecil.dll",
         ):
             self.assertTrue((ROOT / "hook" / name).is_file(), name)
+
+    def test_auto_detect_discovers_live_hook_by_new_or_legacy_pid(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            app_dir = Path(temp)
+            controller = live_editor.LiveMemoryController(ROOT, app_dir)
+            session = app_dir / "pgvz-editor-live-12345"
+            session.mkdir()
+            state = session / "state.txt"
+            state.write_text("protocol=1\npid=4321\nready=1\nboard=1\nseq=9\n", encoding="utf-8")
+            self.assertEqual(controller.discover_session({4321}), (session, 4321))
+            self.assertIsNone(controller.discover_session({9999}))
+            # Old v0.0.2 hooks did not write pid in state.txt.
+            state.write_text("protocol=1\nready=1\nboard=1\nseq=7\n", encoding="utf-8")
+            (session / "hook.log").write_text("12:45:58.569 hook Initialize, pid=4321\n", encoding="utf-8")
+            self.assertEqual(controller.discover_session({4321}), (session, 4321))
+            controller.attach_session(session, 4321)
+            self.assertEqual(controller.seq, 7)
+            self.assertEqual(controller.attached_pid, 4321)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-Plant Girls vs Zombies Editor 0.0.3 - public self-contained test results
+Plant Girls vs Zombies Editor 0.0.2 (rolling release) - public self-contained test results
 date: 2026-12-20
 runtime: Python 3.12 (stdlib unittest)
 
@@ -9,17 +9,18 @@ test_synthetic_slot_creation_and_explicit_overwrite (test_self_contained.SelfCon
 test_version21_fixture_parses_roundtrips_and_preserves_mail (test_self_contained.SelfContainedTests.test_version21_fixture_parses_roundtrips_and_preserves_mail) ... ok
 
 ----------------------------------------------------------------------
-Ran 4 tests in 0.030s
+Ran 4 tests in 0.032s
 
 OK
 
 === test_live_editor.py (exit 0) ===
+test_auto_detect_discovers_live_hook_by_new_or_legacy_pid (test_live_editor.LiveEditorTests.test_auto_detect_discovers_live_hook_by_new_or_legacy_pid) ... ok
 test_catalogs_match_protocol_ids (test_live_editor.LiveEditorTests.test_catalogs_match_protocol_ids) ... ok
 test_command_channel_roundtrip (test_live_editor.LiveEditorTests.test_command_channel_roundtrip) ... ok
 test_hook_payload_is_shipped (test_live_editor.LiveEditorTests.test_hook_payload_is_shipped) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 0.006s
+Ran 4 tests in 0.016s
 
 OK
 

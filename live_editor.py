@@ -8,12 +8,14 @@ own main thread.
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -71,6 +73,9 @@ class LiveMemoryController:
         self.ipc_dir = Path(tempfile.gettempdir()) / f"pgvz-editor-live-{os.getpid()}"
         self.settings_path = self.app_dir / "live_editor.json"
         self.process: subprocess.Popen | None = None
+        self.attached_pid: int | None = None
+        self._pids_cache: set[int] = set()
+        self._pids_checked_at = 0.0
         self.seq = 0
         self.game_exe = self._load_game_path()
 
@@ -102,25 +107,139 @@ class LiveMemoryController:
             for name in ("PgvzHook.dll", "MonoMod.RuntimeDetour.dll", "MonoMod.Utils.dll", "Mono.Cecil.dll")
         )
 
-    @staticmethod
-    def game_running() -> bool:
+    def running_game_pids(self, *, force: bool = False) -> set[int]:
+        """Return PIDs of running Lawn game processes (cached for 0.7 s)."""
+        now = time.monotonic()
+        if not force and now - self._pids_checked_at < 0.7:
+            return set(self._pids_cache)
         try:
             out = subprocess.run(
                 ["tasklist", "/FO", "CSV", "/NH"],
                 capture_output=True,
                 timeout=3,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            ).stdout.decode("mbcs", errors="ignore").lower()
-            return "lawn.exe" in out or "lawn.console.exe" in out
+            ).stdout.decode("mbcs", errors="ignore")
+            pids: set[int] = set()
+            for row in csv.reader(out.splitlines()):
+                if len(row) >= 2 and row[0].strip().lower() in ("lawn.exe", "lawn.console.exe"):
+                    try:
+                        pids.add(int(row[1]))
+                    except ValueError:
+                        pass
+            self._pids_cache = pids
         except Exception:
-            return False
+            self._pids_cache = set()
+        self._pids_checked_at = now
+        return set(self._pids_cache)
+
+    def game_running(self) -> bool:
+        return bool(self.running_game_pids())
+
+    def _session_directories(self) -> list[Path]:
+        roots: list[Path] = []
+        for root in (
+            Path(tempfile.gettempdir()),
+            self.app_dir,
+            self.app_dir.parent,
+            self.resource_dir,
+            self.resource_dir.parent,
+            Path.cwd(),
+        ):
+            try:
+                resolved = root.resolve()
+            except OSError:
+                continue
+            if resolved not in roots and resolved.is_dir():
+                roots.append(resolved)
+        found: list[Path] = []
+        seen: set[Path] = set()
+        for root in roots:
+            try:
+                candidates = list(root.glob("pgvz-editor-live-*"))
+            except OSError:
+                continue
+            for candidate in candidates:
+                try:
+                    resolved = candidate.resolve()
+                except OSError:
+                    continue
+                if resolved not in seen and candidate.is_dir():
+                    seen.add(resolved)
+                    found.append(candidate)
+        return found
+
+    @staticmethod
+    def _session_pid(directory: Path, state: dict[str, object]) -> int | None:
+        try:
+            pid = int(str(state.get("pid", "")).strip())
+            if pid > 0:
+                return pid
+        except ValueError:
+            pass
+        # Sessions created by v0.0.2 did not include pid in state.txt; their
+        # hook.log still recorded the game PID at startup.
+        try:
+            text = (directory / "hook.log").read_text(encoding="utf-8", errors="replace")
+            marker = "hook Initialize, pid="
+            at = text.rfind(marker)
+            if at >= 0:
+                tail = text[at + len(marker):].splitlines()[0].strip()
+                return int(tail)
+        except (OSError, ValueError, IndexError):
+            pass
+        return None
+
+    def discover_session(self, pids: set[int] | None = None) -> tuple[Path, int] | None:
+        """Find a live memory-hook session for an already running game."""
+        running = self.running_game_pids() if pids is None else pids
+        if not running:
+            return None
+        now = time.time()
+        for directory in self._session_directories():
+            state_path = directory / "state.txt"
+            try:
+                # A live hook refreshes state.txt every ~70 ms.
+                if now - state_path.stat().st_mtime > 2.5:
+                    continue
+                raw = state_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            state: dict[str, object] = {}
+            for line in raw.splitlines():
+                key, sep, value = line.partition("=")
+                if sep:
+                    state[key] = value
+            if state.get("ready") != "1":
+                continue
+            pid = self._session_pid(directory, state)
+            if pid is not None and pid in running:
+                return directory, pid
+        return None
+
+    def attach_session(self, directory: Path, pid: int) -> None:
+        self.ipc_dir = directory
+        self.attached_pid = pid
+        try:
+            self.seq = max(self.seq, int(str(self.read_state().get("seq", "0"))))
+        except ValueError:
+            pass
+
+    def live_process_alive(self) -> bool:
+        if self.process is not None and self.process.poll() is None:
+            return True
+        return self.attached_pid is not None and self.attached_pid in self.running_game_pids()
 
     def launch(self) -> tuple[bool, str]:
         if not self.is_hook_available():
             return False, "缺少内存组件文件，请重新解压完整发布包。"
         if not self.game_exe.is_file():
             return False, "没有找到游戏 Lawn.exe，请先选择正确的游戏程序。"
-        if self.game_running():
+        pids = self.running_game_pids(force=True)
+        discovered = self.discover_session(pids)
+        if discovered is not None:
+            self.attach_session(*discovered)
+            return True, "检测到已运行且带内存钩子的游戏，已自动连接。"
+        if pids:
             return False, "检测到游戏已经在运行。请先从游戏里正常退出，再用本页按钮启动；直接打开的旧实例无法注入。"
         try:
             self.ipc_dir.mkdir(parents=True, exist_ok=True)
@@ -137,7 +256,9 @@ class LiveMemoryController:
                 cwd=str(self.game_exe.parent),
                 env=env,
             )
-            return True, "正在启动游戏…进入任意关卡后，内存选项就会自动生效。"
+            self.attached_pid = None
+            self._pids_checked_at = 0.0
+            return True, "正在启动游戏…检测到钩子就绪后会自动连接；进入任意关卡后内存选项自动生效。"
         except OSError as exc:
             return False, f"启动游戏失败：{exc}"
 
@@ -191,7 +312,7 @@ class LiveMemoryController:
         return destination, count
 
     def shutdown(self) -> None:
-        if self.process is not None and self.process.poll() is None:
+        if self.live_process_alive():
             self.send({"purple": False, "infinite_sun": False, "auto_ladder": False, "auto_row": False})
 
 
@@ -419,8 +540,16 @@ class LiveMemoryPanel(tk.Frame):
         if self._closed:
             return
         try:
+            game_pids = self.controller.running_game_pids()
+            if self.controller.attached_pid is not None and self.controller.attached_pid not in game_pids:
+                self.controller.attached_pid = None
+            if self.controller.attached_pid is None and game_pids:
+                discovered = self.controller.discover_session(game_pids)
+                if discovered is not None:
+                    self.controller.attach_session(*discovered)
             state = self.controller.read_state()
-            process_alive = self.controller.process is not None and self.controller.process.poll() is None
+            launched_alive = self.controller.process is not None and self.controller.process.poll() is None
+            process_alive = self.controller.live_process_alive()
             connected = state.get("ready") == "1" and process_alive
             self.connect_label.configure(
                 text="已连接 · 关卡内" if connected and state.get("board") == "1" else ("已连接 · 主菜单" if connected else "未连接"),
@@ -428,14 +557,20 @@ class LiveMemoryPanel(tk.Frame):
             )
             error = str(state.get("error", "") or "")
             message = str(state.get("message", "") or "")
-            if error:
+            if connected and error:
                 self.status_var.set("⚠ " + error)
-            elif message and message != "hook loaded":
+            elif connected and message and message != "hook loaded":
                 self.status_var.set(message)
-            elif not process_alive:
-                self.status_var.set("未启动。点击“启动游戏并启用”，再进入任意关卡。")
             elif connected and state.get("board") != "1":
                 self.status_var.set("已启用内存组件；请进入任意关卡，或等待资源加载完成。")
+            elif connected:
+                self.status_var.set("已自动连接内存组件，可以开始修改阵容。")
+            elif launched_alive:
+                self.status_var.set("已检测到游戏运行，正在等待内存钩子就绪并自动连接…")
+            elif game_pids:
+                self.status_var.set("检测到游戏正在运行，但该实例启动时没有内存钩子，无法事后注入。请正常退出游戏，再用上方“启动游戏并启用”；连接状态之后会自动检测。")
+            else:
+                self.status_var.set("未检测到游戏运行。点击上方“启动游戏并启用”，或先手动启动带钩子的游戏，本页会自动检测并连接。")
             self._sync_packets(str(state.get("packets", "") or ""))
         except Exception:
             pass
