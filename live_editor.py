@@ -9,6 +9,8 @@ own main thread.
 from __future__ import annotations
 
 import csv
+import ctypes
+from ctypes import wintypes
 import json
 import os
 from pathlib import Path
@@ -20,6 +22,85 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from profiles import default_userdata_dir, unique_backup_dir
+
+
+class _ProcessBasicInformation(ctypes.Structure):
+    _fields_ = [
+        ("Reserved1", ctypes.c_void_p),
+        ("PebBaseAddress", ctypes.c_void_p),
+        ("Reserved2", ctypes.c_void_p * 2),
+        ("UniqueProcessId", ctypes.c_void_p),
+        ("Reserved3", ctypes.c_void_p),
+    ]
+
+
+def _read_lawn_environment(pid: int) -> dict[str, str]:
+    """Read a same-user Lawn process's environment block to find its hook IPC.
+
+    This lets a new editor instance locate a hook launched by an older editor
+    from a different folder. Failures (including elevated/protected games)
+    are non-fatal and simply return no entries.
+    """
+    if os.name != "nt":
+        return {}
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ntdll = ctypes.WinDLL("ntdll")
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.ReadProcessMemory.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)
+    ]
+    kernel32.ReadProcessMemory.restype = wintypes.BOOL
+    ntdll.NtQueryInformationProcess.argtypes = [
+        wintypes.HANDLE, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)
+    ]
+    ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+    handle = kernel32.OpenProcess(0x0410, False, pid)  # VM_READ | QUERY_INFORMATION
+    if not handle:
+        return {}
+    try:
+        info = _ProcessBasicInformation()
+        returned = ctypes.c_ulong()
+        if ntdll.NtQueryInformationProcess(handle, 0, ctypes.byref(info), ctypes.sizeof(info), ctypes.byref(returned)) != 0:
+            return {}
+        peb = int(info.PebBaseAddress or 0)
+        if not peb:
+            return {}
+
+        def read_pointer(address: int) -> int | None:
+            value = ctypes.c_uint64()
+            count = ctypes.c_size_t()
+            if not kernel32.ReadProcessMemory(handle, ctypes.c_void_p(address), ctypes.byref(value), 8, ctypes.byref(count)):
+                return None
+            return int(value.value)
+
+        params = read_pointer(peb + 0x20)
+        if not params:
+            return {}
+        environment = read_pointer(params + 0x80)
+        if not environment:
+            return {}
+        raw = bytearray()
+        for offset in range(0, 131072, 4096):
+            buffer = ctypes.create_string_buffer(4096)
+            count = ctypes.c_size_t()
+            if not kernel32.ReadProcessMemory(handle, ctypes.c_void_p(environment + offset), buffer, 4096, ctypes.byref(count)):
+                break
+            raw += buffer.raw[: count.value]
+            if b"\x00\x00\x00\x00" in raw and offset >= 4096:
+                break
+        text = raw.decode("utf-16le", "ignore")
+        result: dict[str, str] = {}
+        for entry in text.split("\x00"):
+            key, sep, value = entry.partition("=")
+            if sep and key.isprintable() and value:
+                result[key] = value
+        return result
+    except Exception:
+        return {}
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 # SeedType order from Plant Girls vs. Zombies HD 1.3.1.
@@ -195,7 +276,14 @@ class LiveMemoryController:
         if not running:
             return None
         now = time.time()
-        for directory in self._session_directories():
+        directories = self._session_directories()
+        for pid in running:
+            env_dir = _read_lawn_environment(pid).get("PGVZ_EDITOR_IPC_DIR")
+            if env_dir:
+                candidate = Path(env_dir)
+                if candidate.is_dir() and candidate not in directories:
+                    directories.append(candidate)
+        for directory in directories:
             state_path = directory / "state.txt"
             try:
                 # A live hook refreshes state.txt every ~70 ms.
