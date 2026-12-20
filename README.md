@@ -53,7 +53,7 @@ Never share a private key. SmartScreen reputation is separate from a valid self-
 
 ## Downloads and build
 
-The release provides a single-file `pgvz-editor.exe` and a portable `pgvz-editor-windows-x64.zip` fallback. If the one-file extractor is restricted on your PC, use the zip.
+The release provides a single-file `pgvz-editor.exe` and a portable `pgvz-editor-windows-x64.zip` fallback. The one-file build uses `--runtime-tmpdir .`, so its bootloader creates its temporary `_MEI...` extraction folder in the current working directory. Start it from a writable folder (normally double-clicking the EXE in its own folder, or using the portable extracted folder). Do not launch it from a read-only directory. A normal exit removes the temporary folder. If extraction is restricted on your PC, use the zip.
 
 From source:
 

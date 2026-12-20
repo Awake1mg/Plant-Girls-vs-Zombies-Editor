@@ -18,6 +18,9 @@ foreach ($hookFile in @("hook\PgvzHook.dll", "hook\MonoMod.RuntimeDetour.dll", "
 $arguments = @(
     "-m", "PyInstaller",
     "--noconfirm", "--clean", "--onefile", "--windowed",
+    # One-file builds broke in a locked-down temp directory; extract in the
+    # writable working directory instead. The portable zip is the fallback.
+    "--runtime-tmpdir", ".",
     "--name", "pgvz-editor",
     "--icon", "assets\pgvz-editor.ico",
     "--add-data", "assets;assets",
