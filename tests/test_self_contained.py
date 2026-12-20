@@ -91,6 +91,30 @@ def make_demo_profile(name: str = "DemoPlayer") -> bytes:
     return bytes(out)
 
 
+def make_demo_profile_v21() -> bytes:
+    """Upgrade the generated v16 fixture to the 1.4.5 / version 21 layout."""
+    old = make_demo_profile()
+    parsed_old = parse_profile(old)
+    name_offset = parsed_old.fields["mName"].offset
+    hard_end = parsed_old.fields["mAdventureModeHard"].offset + 1
+    final_offset = len(old) - 4
+    list_header = struct.pack("<iii", 1_437_666, 1, 1_437_666)
+    # One LocalMail with one LocalMailReward: enum, JSON string, booleans,
+    # order, reward-list length, then CoinType/count/claimed.
+    mail = struct.pack("<i", 0) + _s16("{}") + bytes((0, 1)) + struct.pack("<i", 1)
+    mail += list_header + struct.pack("<ii", 0, 3) + b"\x01"
+    mailbox = struct.pack("<iii", 1_437_666, 1, 1_437_666) + mail
+    tail = b"\x01" + _s16("PGvZ 1.4.5") + mailbox
+    new = old[:final_offset] + tail + old[final_offset:]
+    # mClassicSeedChooser was added between mAdventureModeHard and the timestamp.
+    new = new[:hard_end] + b"\x01" + new[hard_end:]
+    coin_names = b"".join(_s16(f"CoinType{i}") for i in range(29))
+    mail_names = b"".join(_s16(f"MailType{i}") for i in range(9))
+    extra_tables = struct.pack("<i", 29) + coin_names + struct.pack("<i", 9) + mail_names
+    new = new[:name_offset] + extra_tables + new[name_offset:]
+    return new[:4] + struct.pack("<I", 21) + new[8:]
+
+
 def make_users_dat(ids: tuple[int, ...], active: str = "DemoPlayer") -> bytes:
     raw = bytearray(struct.pack("<ii", 1, len(ids)))
     for profile_id in ids:
@@ -103,6 +127,24 @@ def make_users_dat(ids: tuple[int, ...], active: str = "DemoPlayer") -> bytes:
 
 
 class SelfContainedTests(unittest.TestCase):
+    def test_version21_fixture_parses_roundtrips_and_preserves_mail(self) -> None:
+        raw = make_demo_profile_v21()
+        parsed = parse_profile(raw)
+        self.assertEqual(parsed.version, 21)
+        self.assertEqual(parsed.name, "DemoPlayer")
+        self.assertTrue(parsed.get("mClassicSeedChooser"))
+        self.assertTrue(parsed.get("mCoinAutoCollect"))
+        self.assertEqual(parsed.highest_app_version_string, "PGvZ 1.4.5")
+        self.assertEqual(parsed.mail_count, 1)
+        self.assertEqual(len(parsed.enum_tables), 9)
+        self.assertEqual(apply_changes(raw, {}), raw)
+        changed = apply_changes(raw, {"mCoins": 777, "mClassicSeedChooser": False})
+        again = parse_profile(changed)
+        self.assertEqual(again.get("mCoins"), 777)
+        self.assertFalse(again.get("mClassicSeedChooser"))
+        self.assertEqual(again.mail_count, 1)
+        self.assertEqual(len(changed), len(raw))
+
     def test_synthetic_profile_parses_and_roundtrips(self) -> None:
         raw = make_demo_profile()
         parsed = parse_profile(raw)

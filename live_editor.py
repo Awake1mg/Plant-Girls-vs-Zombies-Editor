@@ -11,10 +11,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+
+from profiles import default_userdata_dir, unique_backup_dir
 
 
 # SeedType order from Plant Girls vs. Zombies HD 1.3.1.
@@ -165,6 +168,28 @@ class LiveMemoryController:
             pass
         return state
 
+    def backup_player_saves(self) -> tuple[Path, int]:
+        """Snapshot all player profiles before the game writes its card group."""
+        directory = default_userdata_dir()
+        if directory is None or not Path(directory).is_dir():
+            raise OSError("找不到游戏玩家存档目录")
+        directory = Path(directory)
+        destination = unique_backup_dir(self.app_dir / "backups")
+        count = 0
+        for source in directory.iterdir():
+            if not source.is_file():
+                continue
+            name = source.name.lower()
+            player_file = name == "users.dat" or (
+                name.startswith("user") and name.endswith(".dat") and name[4:-4].isdigit()
+            )
+            if player_file:
+                shutil.copy2(source, destination / source.name)
+                count += 1
+        if count == 0:
+            raise OSError("没有找到可备份的玩家存档文件")
+        return destination, count
+
     def shutdown(self) -> None:
         if self.process is not None and self.process.poll() is None:
             self.send({"purple": False, "infinite_sun": False, "auto_ladder": False, "auto_row": False})
@@ -252,6 +277,7 @@ class LiveMemoryPanel(tk.Frame):
         ttk.Combobox(header, textvariable=self.v_target, values=PLANT_NAMES, state="readonly",
                      width=13, font=("Microsoft YaHei UI", 9)).pack(side="left")
         self._label(header, "  （选“模仿者”时生效）", fg=self.MUTED, size=8).pack(side="left")
+        ttk.Button(header, text="保存当前阵容到游戏存档", command=self._save_lineup).pack(side="right")
         grid = tk.Frame(lineup, bg=self.CARD)
         grid.pack(fill="x", pady=(3, 0))
         for i in range(10):
@@ -373,6 +399,16 @@ class LiveMemoryPanel(tk.Frame):
     def _clear_zombies(self) -> None:
         self.controller.send(self._settings(), "clear_zombies")
 
+    def _save_lineup(self) -> None:
+        try:
+            backup, count = self.controller.backup_player_saves()
+        except OSError as exc:
+            messagebox.showerror("保存阵容前备份失败", f"未写入游戏存档：{exc}", parent=self)
+            return
+        self._last_backup = backup
+        self.status_var.set(f"已备份 {count} 个玩家文件（备份目录 {backup.name}），正在让游戏保存当前阵容…")
+        self.controller.send(self._settings(), "save_lineup")
+
     def _update_row_state(self) -> None:
         try:
             self.zrow_box.configure(state="normal" if self.v_pattern.get() == "指定单行" else "disabled")
@@ -440,4 +476,3 @@ class LiveMemoryPanel(tk.Frame):
     def shutdown(self) -> None:
         self._closed = True
         self.controller.shutdown()
-

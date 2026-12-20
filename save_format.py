@@ -1,7 +1,8 @@
 """Binary reader / safe patcher for Plant Girls vs Zombies profile saves.
 
-The layout below was reconstructed from Lawn.dll (version 1.3.1.0) and its
-portable PDB.  It supports the current ``userN.dat`` format (version 16).
+The layout below was reconstructed from Lawn.dll (versions 1.3.1.0 and
+1.4.5-alpha) and their portable PDBs.  It supports both ``userN.dat`` format
+version 16 (game 1.3.1) and version 21 (game 1.4.5).
 Board/level saves (``gameN_M.dat``) are deliberately rejected: they use a
 different and much larger object graph.
 
@@ -19,6 +20,7 @@ PROFILE_MAGIC = 99_816_666
 BOARD_MAGIC = 14_372_508
 SAVE_TYPE_MAGIC = 20_208_888
 SUPPORTED_PROFILE_VERSION = 16
+SUPPORTED_PROFILE_VERSIONS = (16, 21)
 FINAL_CHECK = 777
 LIST_COUNT_MAGIC = 1_437_666
 
@@ -31,6 +33,7 @@ _ENUM_TABLE_NAMES = (
     "PottedPlantNeed",
     "TouchRewards",
 )
+_ENUM_TABLE_NAMES_V21 = _ENUM_TABLE_NAMES + ("CoinType", "MailType")
 
 
 class SaveFormatError(ValueError):
@@ -76,6 +79,8 @@ class ProfileSave:
     touch_reward_dates: list[int]
     final_check: int
     array_offsets: dict[str, int] = field(default_factory=dict, repr=False)
+    mail_count: int = 0
+    highest_app_version_string: str | None = None
 
     @property
     def name(self) -> str:
@@ -193,8 +198,10 @@ BOOL_FIELDS = {
     "mHasSeenUpsell",
     "mDoVibration",
     "mRunWhileLocked",
+    "mCoinAutoCollect",
     "m500pMode",
     "mShowName",
+    "mClassicSeedChooser",
     "mAdventureModeHard",
     "mNeedsGrayedPlantWarning",
     "mZenGardenTutorialComplete",
@@ -219,6 +226,8 @@ EDITABLE_FIELDS = frozenset(
         "mHasUnlockedPuzzleMode",
         "mHasUnlockedSurvivalMode",
         "mAdventureModeHard",
+        "mClassicSeedChooser",
+        "mCoinAutoCollect",
         "mMiniGamesUnlocked",
         "mMiniGamesUnlockable",
         "mVasebreakerUnlocked",
@@ -240,7 +249,7 @@ EDITABLE_ARRAYS = frozenset({"mPlantTypesUsed"})
 
 
 def parse_profile(raw: bytes | bytearray | memoryview) -> ProfileSave:
-    """Parse a version-16 ``userN.dat`` and verify all bytes and final checks."""
+    """Parse a version 16/21 ``userN.dat`` and verify every byte and check."""
 
     data = bytes(raw)
     if len(data) < 12:
@@ -254,9 +263,9 @@ def parse_profile(raw: bytes | bytearray | memoryview) -> ProfileSave:
         raise SaveFormatError(
             f"文件头不是玩家存档魔数 0x{PROFILE_MAGIC:08X}（实际 0x{magic:08X}）。"
         )
-    if version != SUPPORTED_PROFILE_VERSION:
+    if version not in SUPPORTED_PROFILE_VERSIONS:
         raise SaveFormatError(
-            f"仅支持当前版本 16 的 userN.dat；此文件版本为 {version}。"
+            f"仅支持版本 16（游戏 1.3.1）或版本 21（游戏 1.4.5）的 userN.dat；此文件版本为 {version}。"
         )
     if type_magic != SAVE_TYPE_MAGIC:
         raise SaveFormatError(
@@ -265,7 +274,8 @@ def parse_profile(raw: bytes | bytearray | memoryview) -> ProfileSave:
 
     r = _Reader(data, 12)
     enum_tables: list[EnumTable] = []
-    for table_name in _ENUM_TABLE_NAMES:
+    table_names = _ENUM_TABLE_NAMES if version == 16 else _ENUM_TABLE_NAMES_V21
+    for table_name in table_names:
         start = r.pos
         count = r.i32()
         if not 0 <= count <= 4096:
@@ -402,6 +412,10 @@ def parse_profile(raw: bytes | bytearray | memoryview) -> ProfileSave:
     boolean("m500pMode", "options")
     boolean("mShowName", "options")
     boolean("mAdventureModeHard", "progress")
+    if version >= 18:
+        # Added in the 1.4.x line and serialized between hard mode and the
+        # timestamp below.  It selects the game's "classic" seed chooser UI.
+        boolean("mClassicSeedChooser", "options")
     scalar("mLastSeenMoreGames", "i64", "stats")
     boolean("mNeedsGrayedPlantWarning", "flags")
     array_offsets["mPlantTypesUsed"] = r.pos
@@ -459,6 +473,56 @@ def parse_profile(raw: bytes | bytearray | memoryview) -> ProfileSave:
         score = r.i32()
         online_records.append((key, score))
 
+    mail_count = 0
+    highest_app_version: str | None = None
+    if version >= 17:
+        boolean("mCoinAutoCollect", "options")
+    if version >= 20:
+        highest_offset = r.pos
+        highest_app_version = r.string16("mHighestAppVersionNumber")
+        fields["mHighestAppVersionNumber"] = FieldInfo(
+            "mHighestAppVersionNumber",
+            "string",
+            highest_offset,
+            r.pos - highest_offset,
+            highest_app_version,
+            "version",
+        )
+        # LocalMailbox.Sync: List<LocalMail>.  Each LocalMail contains an
+        # enum, a JSON string, flags/order, and its list of coin rewards.
+        mail_first = r.i32()
+        mail_count = r.i32()
+        mail_last = r.i32()
+        if (
+            mail_first != LIST_COUNT_MAGIC
+            or mail_last != LIST_COUNT_MAGIC
+            or not 0 <= mail_count <= 32767
+        ):
+            raise SaveFormatError(
+                f"本地邮件列表头异常：{mail_first}, {mail_count}, {mail_last}"
+            )
+        for mail_index in range(mail_count):
+            _mail_type = r.i32()
+            _mail_data = r.string16(f"邮件 {mail_index} JSON")
+            _delete_only_after_read = r.bool_byte(f"邮件 {mail_index} 删除标记")
+            _seen = r.bool_byte(f"邮件 {mail_index} 已读标记")
+            _read_order = r.i32()
+            reward_first = r.i32()
+            reward_count = r.i32()
+            reward_last = r.i32()
+            if (
+                reward_first != LIST_COUNT_MAGIC
+                or reward_last != LIST_COUNT_MAGIC
+                or not 0 <= reward_count <= 32767
+            ):
+                raise SaveFormatError(
+                    f"邮件 {mail_index} 奖励列表头异常：{reward_first}, {reward_count}, {reward_last}"
+                )
+            for _reward_index in range(reward_count):
+                _coin_type = r.i32()
+                _reward_count = r.i32()
+                _claimed = r.bool_byte("邮件奖励领取标记")
+
     final_check = r.i32()
     if final_check != FINAL_CHECK:
         raise SaveFormatError(
@@ -488,6 +552,8 @@ def parse_profile(raw: bytes | bytearray | memoryview) -> ProfileSave:
         touch_reward_dates=touch_reward_dates,
         final_check=final_check,
         array_offsets=array_offsets,
+        mail_count=mail_count,
+        highest_app_version_string=highest_app_version,
     )
 
 

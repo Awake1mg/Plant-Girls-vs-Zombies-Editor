@@ -416,6 +416,62 @@ namespace PgvzEditorHook
                 catch (Exception ex) { _error = "清除失败：" + OneLine((ex.InnerException ?? ex).Message); }
                 return;
             }
+            if (action == "save_lineup")
+            {
+                try
+                {
+                    object liveApp = _globalAppField == null ? null : _globalAppField.GetValue(null);
+                    object info = GetF(liveApp, "_playerInfo");
+                    Array groups = info == null ? null : GetF(info, "mCardGroup") as Array;
+                    object group0 = groups == null || groups.Length == 0 ? null : groups.GetValue(0);
+                    Array cards = group0 == null ? null : GetF(group0, "mCardInfo") as Array;
+                    object bank = GetF(board, "mSeedBank");
+                    Array packets = bank == null ? null : GetF(bank, "mSeedPackets") as Array;
+                    var seedType = FindGameType("Lawn.SeedType");
+                    if (info == null || cards == null || packets == null || seedType == null)
+                    {
+                        _error = "当前游戏版本没有可用的卡组/玩家存档字段，无法保存阵容。";
+                        return;
+                    }
+                    var conveyor = FindMethod(board.GetType(), "HasConveyorBeltSeedBank", 0);
+                    object conveyorResult = conveyor == null ? null : conveyor.Invoke(board, null);
+                    if (conveyorResult is bool && (bool)conveyorResult)
+                    {
+                        _error = "传送带/特殊出卡关卡没有固定自选卡槽，不能把传送带卡牌保存为卡组。请在普通自选卡关卡使用。";
+                        return;
+                    }
+                    int num = Math.Min(Convert.ToInt32(GetF(bank, "mNumPackets"), CultureInfo.InvariantCulture), packets.Length);
+                    Type cardType = cards.GetType().GetElementType();
+                    MethodInfo initDefault = FindMethod(cardType, "Init", 0);
+                    MethodInfo initPair = FindMethod(cardType, "Init", 2);
+                    if (initDefault == null || initPair == null) { _error = "未找到卡组 CardInfo.Init 方法。"; return; }
+                    int written = 0;
+                    for (int i = 0; i < cards.Length; i++)
+                    {
+                        object card = cards.GetValue(i);
+                        if (card == null) continue;
+                        object packet = i < num ? packets.GetValue(i) : null;
+                        int packetType = packet == null ? -1 : Convert.ToInt32(GetF(packet, "mPacketType"), CultureInfo.InvariantCulture);
+                        if (packet != null && packetType >= 0)
+                        {
+                            int imitate = Convert.ToInt32(GetF(packet, "mImitaterType"), CultureInfo.InvariantCulture);
+                            initPair.Invoke(card, new object[] { Enum.ToObject(seedType, packetType), Enum.ToObject(seedType, imitate) });
+                            written++;
+                        }
+                        else
+                        {
+                            initDefault.Invoke(card, null);
+                        }
+                    }
+                    var save = FindMethod(liveApp.GetType(), "WriteCurrentUserConfig", 0);
+                    if (save == null) { _error = "未找到游戏保存当前玩家的方法。"; return; }
+                    object result = save.Invoke(liveApp, null);
+                    if (result is bool && !(bool)result) { _error = "游戏返回保存失败（WriteCurrentUserConfig=false）。"; return; }
+                    _message = "已保存 " + written + " 张卡牌到游戏卡组 1，游戏已写入玩家存档（保存前备份由编辑器创建）";
+                }
+                catch (Exception ex) { _error = "保存阵容失败：" + OneLine((ex.InnerException ?? ex).Message); }
+                return;
+            }
             if (action == "plant_row")
             {
                 int row = Math.Max(0, Math.Min(5, Int(kv, "row", 0)));

@@ -21,7 +21,7 @@ class LiveEditorTests(unittest.TestCase):
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_PUMPKIN], "南瓜壳")
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_IMITATER], "模仿者")
         self.assertEqual(set(live_editor.PATTERNS.values()), {"single", "uniform", "random"})
-        self.assertEqual(save_editor_gui.__version__, "0.0.2")
+        self.assertEqual(save_editor_gui.__version__, "0.0.3")
         self.assertEqual(save_editor_gui.APP_NAME, "Plant Girls vs Zombies Editor")
 
     def test_command_channel_roundtrip(self) -> None:

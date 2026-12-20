@@ -1,8 +1,15 @@
 # Plant Girls vs Zombies Editor
 
-**pgvz-editor v0.0.2** — a Windows desktop save editor and live in-game memory editor for *Plant Girls vs. Zombies HD 1.3.1*.
+**pgvz-editor v0.0.3** — a Windows desktop save editor and live in-game memory editor for *Plant Girls vs. Zombies HD* **1.3.1 and 1.4.5**.
 
 The editor keeps the v0.0.1 offline save tools (format-validated profile editing, independent slots, safe direct overwrite with backup, copy export) and adds a **阵容与内存 (Lineup & Memory)** page for a game launched by the editor.
+
+## v0.0.3 — game 1.4.5 + persisting the modified lineup
+
+- **Player saves v16 and v21** are both supported. 1.4.5 writes v21 (9 enum tables, new classic-seed-chooser/coin-auto-collect/highest-version fields, and the mailbox tail). The old 1.3.1 v16 layout remains readable and editable.
+- **Save current lineup to the game save**: after changing the live seed slots on the first page, click **保存当前阵容到游戏存档**. The editor first copies `users.dat` and all `userN.dat` player files into `backups\<timestamp>\`, then calls the game's own `WriteCurrentUserConfig → SaveDetails` on the main thread. It writes the current seed-bank packets and Imitater targets into `mCardGroup[0]`, the first preset used by the normal seed chooser. The game then writes its own current-version player save. The four other preset groups are untouched. Conveyor-belt/special card levels are refused because they have no fixed selectable deck.
+- **Game diff**: 1.4.5 adds Corn Roulette (modes 151/152), six tool SeedTypes 72–77 (zombie-card enum values shift by 6), classic seed-packet drawing, mail/reward records and update notices. Plant 0–64 and ZombieType 0–39 values are unchanged. Details and byte-level save evidence: `docs/game-diff-1.3.1-vs-1.4.5.md`.
+- To roll back a lineup save, exit the game and restore the player files from the timestamped backup made immediately before the save. Normal play may update progress after the write.
 
 ## Live memory features
 
@@ -16,7 +23,7 @@ The editor keeps the v0.0.1 offline save tools (format-validated profile editing
    - **Whole-row copy mode** — after manually planting one plant, fills the other valid cells in that row with the same plant.
    - **Plant full row now** — choose a plant and row 1–6, then fill every plantable cell.
    - **Custom zombie spawning** — choose any of the 40 zombie types and a count; spawn on one chosen row, evenly round-robin all six rows, or pick random rows. A clear-all-zombies button is included.
-5. The tool only changes the live process. It does not patch game files and does not write save files itself; normal game play may still autosave. Closing the editor tells the hook to turn every switch off.
+5. Live switches only change the running process; they do not patch game files. Closing the editor tells the hook to turn every switch off. The only live action that asks the game to write disk is the explicit **保存当前阵容到游戏存档** button (with the pre-save backup described above). Normal game play may also autosave.
 
 The hook is loaded through `DOTNET_STARTUP_HOOKS`, attaches a small MonoMod native detour to the game's main update loop, and executes all game-object mutations on that main thread. Commands are exchanged through a per-launch IPC directory. See `hook/PgvzHook.cs` for the complete source.
 
@@ -26,17 +33,17 @@ The hook is loaded through `DOTNET_STARTUP_HOOKS`, attaches a small MonoMod nati
 
 The original feature set is unchanged. It includes profile resources/progress, unlock flags, almanac/plant types, independent slots, explicit overwrite with a timestamped backup and readback validation, and copy export. See the UI and source for details.
 
-The public tests use only generated synthetic v16 saves. No personal save data is included in this repository.
+The public tests use only generated synthetic v16/v21 saves. No personal save data is included in this repository.
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Six public tests pass: three synthetic save tests and three live-protocol/catalog/payload tests.
+**Seven public tests pass**: four synthetic save tests (v16 roundtrip/edit/slots and v21 mailbox/fields roundtrip) and three live-protocol/catalog/payload tests. The GUI was also constructed with Tk and loaded an actual updated v21 profile read-only.
 
 ### Verification scope
 
-The live hook was exercised in the real 1.3.1 runtime: startup-hook loading, the MonoMod detour with its original-method trampoline, state polling, and main-thread command dispatch were observed. Exhaustive in-game validation of every switch (all special zombies, roof rows, and every Imitater/upgrade card in every game mode) was not completed before this release. Please report the level/mode, card and steps if something does not behave as expected.
+The live hook was exercised in the real 1.3.1 runtime, and the v0.0.2 hook attached successfully to a running 1.4.5 process (startup-hook loading, MonoMod trampoline, state polling observed). The 1.4.5 metadata still contains every reflected field/method used by the hook. Exhaustive in-game validation of every switch (all special zombies, roof rows, and every Imitater/upgrade card in every game mode) was not completed. The new save-lineup action was verified against the v21 byte layout, card-group mapping and a backup-copy test, but was not force-tested against a user's in-progress real battle. Please report the level/mode, card and steps if something does not behave as expected.
 
 ## Code signing
 
