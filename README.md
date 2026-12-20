@@ -1,69 +1,56 @@
-# Plant Girls vs Zombies Editor
+# 植物娘大战僵尸存档修改器
 
-**pgvz-editor v0.0.2** — a Windows desktop save editor and live in-game memory editor for *Plant Girls vs. Zombies HD* **1.3.1 and 1.4.5**.
+**pgvz-editor v0.0.2** —— 一款适用于 Windows 的《植物娘大战僵尸》桌面存档修改器与游戏内实时内存修改工具，支持游戏新旧两个版本。
 
-The editor keeps the v0.0.1 offline save tools (format-validated profile editing, independent slots, safe direct overwrite with backup, copy export) and adds a **阵容与内存 (Lineup & Memory)** page for a game launched by the editor.
+编辑器保留了原有的离线存档工具（带格式校验的玩家档案编辑、独立存档槽、先备份再显式覆盖、副本导出），并新增了 **“阵容与内存”** 页面，可对由编辑器启动的游戏进行实时修改。
 
-## v0.0.2 — auto-connect, game 1.4.5, persisting the modified lineup
+## v0.0.2 —— 自动检测连接、游戏适配与保存阵容
 
-- **Automatic game detection and connection**: every ~0.24 s the editor checks for `Lawn.exe` and a fresh hook heartbeat. If a running game already has this tool's memory hook (including an earlier editor-launched game whose hook is still alive), the editor automatically binds to its PID and shows connected—no extra click. New hooks report their PID in `state.txt`; older hooks are recognized through the startup PID in `hook.log`. For the same user's Lawn process the controller also reads `PGVZ_EDITOR_IPC_DIR` from its environment block, so a hook launched from a different folder/old editor is still discovered. A manually opened game that has no hook cannot be injected after startup: the UI says so and asks for one normal exit + launch from the editor. There is no forced injection into a hookless process and no automatic game restart.
-- **Player saves v16 and v21** are both supported. 1.4.5 writes v21 (9 enum tables, new classic-seed-chooser/coin-auto-collect/highest-version fields, and the mailbox tail). The old 1.3.1 v16 layout remains readable and editable.
-- **Save current lineup to the game save**: after changing the live seed slots on the first page, click **保存当前阵容到游戏存档**. The editor first copies `users.dat` and all `userN.dat` player files into `backups\<timestamp>\`, then calls the game's own `WriteCurrentUserConfig → SaveDetails` on the main thread. It writes the current seed-bank packets and Imitater targets into `mCardGroup[0]`, the first preset used by the normal seed chooser. The game then writes its own current-version player save. The four other preset groups are untouched. Conveyor-belt/special card levels are refused because they have no fixed selectable deck.
-- **Game diff**: 1.4.5 adds Corn Roulette (modes 151/152), six tool SeedTypes 72–77 (zombie-card enum values shift by 6), classic seed-packet drawing, mail/reward records and update notices. Plant 0–64 and ZombieType 0–39 values are unchanged. Details and byte-level save evidence: `docs/game-diff-1.3.1-vs-1.4.5.md`.
-- To roll back a lineup save, exit the game and restore the player files from the timestamped backup made immediately before the save. Normal play may update progress after the write.
+- **自动检测并连接游戏**：编辑器约每 0.24 秒检查一次 `Lawn.exe` 进程和内存钩子的心跳。如果正在运行的游戏已经加载了本工具的内存钩子（包括此前由编辑器启动、钩子仍在运行的游戏），编辑器会自动绑定对应的 PID 并显示“已连接”，无需再次点击启动或手动连接。新版钩子会在 `state.txt` 中写入 `pid=`；旧版编辑器留下的钩子则可以通过 `hook.log` 中记录的启动 PID 兼容识别。对于同一用户的 Lawn 进程，控制器还会读取其环境块中的 `PGVZ_EDITOR_IPC_DIR`，因此即使钩子是由位于其他目录的旧版编辑器启动的，也依然能够发现对应会话。手动启动且没有加载钩子的游戏进程无法在启动后注入：界面会明确提示，需要正常退出游戏后从编辑器重新启动；本工具不会自动重启游戏，也不会向没有钩子的进程强行注入。
+- **兼容新旧玩家存档**：同时支持游戏新旧两个版本的玩家存档格式。新版存档新增的枚举表、经典选卡、金币自动收集等字段，以及本地邮件与奖励列表等数据，均已支持解析与回读；旧版存档也仍然可以正常读取和编辑。
+- **将当前阵容保存到游戏存档**：在“阵容与内存”页修改完实时卡槽后，点击 **保存当前阵容到游戏存档**。编辑器会先把 `users.dat` 和所有 `userN.dat` 玩家文件复制到 `backups\<时间戳>\`，再在游戏主线程中把当前卡槽与模仿者目标写入 `mCardGroup[0]`，并调用游戏自身的 `WriteCurrentUserConfig → SaveDetails`，由游戏按当前版本格式写出玩家存档。`mCardGroup[0]` 是普通选卡界面使用的第一个预设卡组，其余四个预设卡组不会被改动。传送带关卡和特殊出卡关卡没有固定的可选卡组，因此会拒绝保存。
+- **游戏内容适配**：新版游戏新增的轮盘类模式、轮盘道具、经典选卡、站内邮件、奖励记录与更新提示等内容均已适配，普通植物与僵尸类型的原有编号保持不变。详细的游戏差异记录见仓库的 `docs` 目录。
+- **回滚保存的阵容**：退出游戏后，用保存前立即生成的时间戳备份还原玩家文件即可。正常游玩过程中，游戏仍可能继续更新进度。
 
-## Live memory features
+## 实时内存功能
 
-1. Open the editor. If an already-running game still has the live hook, the editor finds its PID and attaches automatically; skip to step 3.
-2. If the status says the game is running without a hook, exit it normally once. Select the `Lawn.exe` path if needed, then click **启动游戏并启用 / Launch game with memory tools**. Startup and level entry are then detected and connected automatically.
-3. Enter any level. The first ten seed-bank slots appear; choosing a plant changes that slot immediately in the live game. For Imitater, choose its copied plant in the adjacent target selector.
-4. Available switches and actions:
-   - **Purple/upgrade cards without prerequisites** — sets the game's in-memory Easy Planting flag. This bypasses the upgrade prerequisite check; the same native flag also skips sun cost and cooldown, so combine it with unlimited sun.
-   - **Unlimited sun** — writes the current board's sun balance back to 9990 on every game update.
-   - **Pumpkin auto-ladder** — gives each newly seen live Pumpkin on a land lane a ladder. Disabling stops new additions; existing ladders remain.
-   - **Whole-row copy mode** — after manually planting one plant, fills the other valid cells in that row with the same plant.
-   - **Plant full row now** — choose a plant and row 1–6, then fill every plantable cell.
-   - **Custom zombie spawning** — choose any of the 40 zombie types and a count; spawn on one chosen row, evenly round-robin all six rows, or pick random rows. A clear-all-zombies button is included.
-5. Live switches only change the running process; they do not patch game files. Closing the editor tells the hook to turn every switch off. The only live action that asks the game to write disk is the explicit **保存当前阵容到游戏存档** button (with the pre-save backup described above). Normal game play may also autosave.
+1. 打开编辑器。如果已经运行的游戏仍带着本工具的实时钩子，编辑器会自动找到对应 PID 并完成连接，可直接跳到第 3 步。
+2. 如果状态提示游戏正在运行但没有钩子，请先正常退出游戏一次。如有需要，选择 `Lawn.exe` 的路径，然后点击 **启动游戏并启用**。游戏启动并进入关卡后，编辑器会自动检测并连接。
+3. 进入任意关卡后，界面会显示前十个卡槽。选择一种植物即可立即替换该卡槽在当前对局中的植物；若要修改模仿者，请在旁边的目标选择器中选择它要模仿的植物。
+4. 可用的开关与操作：
+   - **紫卡/升级卡无需前置** —— 设置游戏内存中的 Easy Planting 标记，绕过升级卡的前置条件检查；同一个原生标记还会同时免除阳光消耗和冷却时间，建议与“无限阳光”配合使用。
+   - **无限阳光** —— 每次游戏更新时，将当前对局的阳光数值写回 9990。
+   - **南瓜壳自动加梯** —— 为每条陆路行上新出现的每个存活南瓜壳自动加装梯子。关闭后只会停止继续加装，已经加上的梯子仍然保留。
+   - **整行复制模式** —— 手动种下一株植物后，自动把同一行其他可种植的格子也种上相同植物。
+   - **立即种满整行** —— 选择一种植物和一行（第 1–6 行），一次种满该行所有可种植的格子。
+   - **自定义僵尸出怪** —— 可从 40 种僵尸类型中任选一种并设置数量，指定出在单行、均匀轮流分配到六行，或随机选择行；另有清除全部僵尸的按钮。
+5. 实时开关只修改正在运行的游戏进程，不会改写游戏文件。关闭编辑器时，钩子会收到通知并关闭所有开关。唯一会要求游戏写入磁盘的实时操作，是显式点击 **保存当前阵容到游戏存档**（会先执行上文所述的备份流程）。正常游玩时游戏自身也可能自动存档。
 
-The hook is loaded through `DOTNET_STARTUP_HOOKS`, attaches a small MonoMod native detour to the game's main update loop, and executes all game-object mutations on that main thread. Commands are exchanged through a per-launch IPC directory. See `hook/PgvzHook.cs` for the complete source.
+钩子通过 `DOTNET_STARTUP_HOOKS` 加载，在游戏主更新循环上附加一个轻量的 MonoMod 原生 Detour，并确保所有对游戏对象的修改都在游戏主线程上执行。编辑器与钩子通过每次启动独立的 IPC 目录交换命令。完整源码见 `hook/PgvzHook.cs`。
 
-> Back up your saves before trying live memory options. Do not use the offline overwrite page on the same save while a hooked game is running. Test new combinations on a simple level first.
+> 尝试实时内存功能前，请先备份存档。游戏挂着钩子运行时，不要再用离线覆盖页面操作同一份存档。新组合请先在简单关卡中测试。
 
-## Offline save editing
+## 离线存档修改
 
-The original feature set is unchanged. It includes profile resources/progress, unlock flags, almanac/plant types, independent slots, explicit overwrite with a timestamped backup and readback validation, and copy export. See the UI and source for details.
+原有功能保持不变，包括玩家档案的资源与进度、解锁标记、图鉴与植物类型、独立存档槽、带时间戳备份与回读校验的显式覆盖，以及副本导出。具体用法请查看界面与源码。
 
-The public tests use only generated synthetic v16/v21 saves. No personal save data is included in this repository.
+公开测试仅使用合成的玩家存档，仓库中不包含任何个人存档数据。
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-**Eight public tests pass**: four synthetic save tests (v16 roundtrip/edit/slots and v21 mailbox/fields roundtrip) and four live tests (protocol, catalogs, bundled payload, and auto-discovery of current/legacy hook sessions). The GUI was also constructed with Tk and loaded an actual updated v21 profile read-only.
+**8 项公开测试全部通过**：其中包括 4 项合成存档测试（旧版存档的往返读取、编辑与存档槽操作，新版存档的邮件及新增字段往返），以及 4 项实时功能测试（通信协议、数据目录、内置钩子文件，以及新旧钩子会话的自动发现）。此外，还使用 Tk 构建了图形界面，并以只读方式加载了一份更新后的真实玩家存档。
 
-### Verification scope
+### 验证范围
 
-The live hook was exercised in the real 1.3.1 runtime, and the earlier v0.0.2 hook attached successfully to a running 1.4.5 process (startup-hook loading, MonoMod trampoline, state polling observed). The final auto-connect implementation was exercised against that actual still-running 1.4.5 game: discovery matched its PID, attached the legacy IPC session, and read `ready=1`, `board=1` without issuing any memory-write command. The 1.4.5 metadata still contains every reflected field/method used by the hook. Exhaustive in-game validation of every switch (all special zombies, roof rows, and every Imitater/upgrade card in every game mode) was not completed. The save-lineup action was verified against the v21 byte layout, card-group mapping and a backup-copy test, but was not force-tested against a user's in-progress real battle. Please report the level/mode, card and steps if something does not behave as expected.
+实时钩子已在真实游戏中完成实际运行验证，也成功挂接到了另一个正在运行的新版游戏进程（启动钩子加载、MonoMod 跳板与状态轮询均正常）。最终的自动连接实现同样在这个真实运行的游戏进程上验证过：成功匹配 PID、接入旧钩子会话，并读取到 `ready=1`、`board=1`，全程没有发送任何内存写入命令。当前游戏程序中仍包含钩子所反射使用的全部字段和方法。尚未对所有实时开关进行穷尽式的游戏内验证（例如全部特殊僵尸、屋顶行，以及每一种游戏模式下的所有模仿者和升级卡）。保存阵容功能已针对新版存档的字节布局、卡组映射与备份复制流程完成验证，但尚未在用户正在进行的真实对局中强制测试写盘。如果遇到不符合预期的行为，请反馈关卡或模式、所用植物或卡片及操作步骤。
 
-## Code signing
+## 下载与构建
 
-Release executables are Authenticode-signed with the self-signed certificate subject **`Awake1mg`** and a timestamp. Certificate SHA-1 thumbprint: `9CB8DCAFD069213A4BEAE769D6F6294CA914F9A8`.
+发布页提供单文件版 `pgvz-editor.exe` 和便携版 `pgvz-editor-windows-x64.zip` 作为备用方案。单文件版使用 `--runtime-tmpdir .` 构建，启动时会于当前工作目录中创建临时解压目录 `_MEI...`。请从可写目录启动它（通常是直接双击存放在可写文件夹中的 EXE，或使用解压后的便携版文件夹），不要从只读目录启动。正常退出时会自动清除临时目录。如果电脑对解压有限制，请改用便携版 ZIP。
 
-The public certificate is `docs/Awake1mg-codesign.cer` (also bundled in the portable zip). A self-signed certificate is not publicly trusted by default. On another PC, if Windows shows an unknown-publisher prompt, import only the public certificate into the current user's trusted stores:
-
-```powershell
-certutil -user -addstore Root Awake1mg-codesign.cer
-certutil -user -addstore TrustedPublisher Awake1mg-codesign.cer
-```
-
-Never share a private key. SmartScreen reputation is separate from a valid self-signature.
-
-## Downloads and build
-
-The release provides a single-file `pgvz-editor.exe` and a portable `pgvz-editor-windows-x64.zip` fallback. The one-file build uses `--runtime-tmpdir .`, so its bootloader creates its temporary `_MEI...` extraction folder in the current working directory. Start it from a writable folder (normally double-clicking the EXE in its own folder, or using the portable extracted folder). Do not launch it from a read-only directory. A normal exit removes the temporary folder. If extraction is restricted on your PC, use the zip.
-
-From source:
+从源码运行：
 
 ```powershell
 python -m pip install pyinstaller
@@ -71,14 +58,15 @@ python -m pip install pyinstaller
 python save_editor_gui.py
 ```
 
-`build.ps1` packages the Python sources plus the prebuilt hook files in `hook/`. End users do not need Python or .NET installed. The release archive includes:
+`build.ps1` 会把 Python 源码与 `hook/` 中的预构建钩子文件一起打包。最终用户无需安装 Python 或 .NET 即可使用。发布包中包含：
 
-- `save_editor_gui.py`, `save_format.py`, `profiles.py`, `live_editor.py`
-- `hook/PgvzHook.cs`, `hook/PgvzHook.dll`, MonoMod RuntimeDetour/Utils and Mono.Cecil runtime DLLs
-- `assets/pgvz-editor.ico`, `docs/icon-256.png`, `docs/Awake1mg-codesign.cer`
-- `LICENSE`, `build.ps1`, `version_info.txt`, launcher batch file
-- `tests/test_self_contained.py`, `tests/test_live_editor.py`
+- `save_editor_gui.py`、`save_format.py`、`profiles.py`、`live_editor.py`
+- `hook/PgvzHook.cs`、`hook/PgvzHook.dll`，以及 MonoMod RuntimeDetour/Utils 和 Mono.Cecil 运行时 DLL
+- `assets/pgvz-editor.ico`、`docs/icon-256.png`、`docs/Awake1mg-codesign.cer`
+- `LICENSE`、`build.ps1`、`version_info.txt`、启动批处理文件
+- `tests/test_self_contained.py`、`tests/test_live_editor.py`
 
-Third-party runtime notices are in `docs/THIRD-PARTY-NOTICES.txt`.
+第三方运行时声明见 `docs/THIRD-PARTY-NOTICES.txt`。
 
-This is an unofficial fan tool, not affiliated with the game's developers or publishers.
+本工具是非官方粉丝作品，与游戏开发商及发行商无关。
+若有侵权，请联系删除。
