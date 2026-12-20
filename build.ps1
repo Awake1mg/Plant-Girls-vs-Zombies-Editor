@@ -9,6 +9,11 @@ Set-Location -LiteralPath $PSScriptRoot
 if (-not (Test-Path -LiteralPath "assets\pgvz-editor.ico")) {
     throw "Missing assets\pgvz-editor.ico"
 }
+foreach ($hookFile in @("hook\PgvzHook.dll", "hook\MonoMod.RuntimeDetour.dll", "hook\MonoMod.Utils.dll", "hook\Mono.Cecil.dll")) {
+    if (-not (Test-Path -LiteralPath $hookFile)) {
+        throw "Missing $hookFile - rebuild the hook from hook\PgvzHook.cs first."
+    }
+}
 
 $arguments = @(
     "-m", "PyInstaller",
@@ -16,6 +21,7 @@ $arguments = @(
     "--name", "pgvz-editor",
     "--icon", "assets\pgvz-editor.ico",
     "--add-data", "assets;assets",
+    "--add-data", "hook;hook",
     "--version-file", "version_info.txt",
     "--distpath", "dist",
     "--workpath", "build\pyinstaller",

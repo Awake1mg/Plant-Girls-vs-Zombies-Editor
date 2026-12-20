@@ -1,95 +1,76 @@
-# Plant Girls vs. Zombies Save Editor
+# Plant Girls vs Zombies Editor
 
-<p align="center">
-  <img src="docs/icon-256.png" width="128" alt="pgvz-editor icon">
-</p>
+**pgvz-editor v0.0.2** — a Windows desktop save editor and live in-game memory editor for *Plant Girls vs. Zombies HD 1.3.1*.
 
-**pgvz-editor v0.0.1** · A portable Windows save editor for **植物娘大战僵尸 (Plants Girls vs. Zombies)**.
+The editor keeps the v0.0.1 offline save tools (format-validated profile editing, independent slots, safe direct overwrite with backup, copy export) and adds a **阵容与内存 (Lineup & Memory)** page for a game launched by the editor.
 
-The profile format was reconstructed from the shipped `Lawn.dll` and its Portable PDB — not guessed. The editor validates the entire v16 profile, changes only documented fields, and reads the file back after every write.
+## Live memory features
 
-## Download
+1. Exit the game completely, open the editor, and select the `Lawn.exe` path if it was not found automatically.
+2. Click **启动游戏并启用 / Launch game with memory tools**. The game must be started from the editor; an already-open process cannot be injected after the fact.
+3. Enter any level. The first ten seed-bank slots appear; choosing a plant changes that slot immediately in the live game. For Imitater, choose its copied plant in the adjacent target selector.
+4. Available switches and actions:
+   - **Purple/upgrade cards without prerequisites** — sets the game's in-memory Easy Planting flag. This bypasses the upgrade prerequisite check; the same native flag also skips sun cost and cooldown, so combine it with unlimited sun.
+   - **Unlimited sun** — writes the current board's sun balance back to 9990 on every game update.
+   - **Pumpkin auto-ladder** — gives each newly seen live Pumpkin on a land lane a ladder. Disabling stops new additions; existing ladders remain.
+   - **Whole-row copy mode** — after manually planting one plant, fills the other valid cells in that row with the same plant.
+   - **Plant full row now** — choose a plant and row 1–6, then fill every plantable cell.
+   - **Custom zombie spawning** — choose any of the 40 zombie types and a count; spawn on one chosen row, evenly round-robin all six rows, or pick random rows. A clear-all-zombies button is included.
+5. The tool only changes the live process. It does not patch game files and does not write save files itself; normal game play may still autosave. Closing the editor tells the hook to turn every switch off.
 
-Download from [Releases](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Save-Editor/releases/tag/v0.0.1):
+The hook is loaded through `DOTNET_STARTUP_HOOKS`, attaches a small MonoMod native detour to the game's main update loop, and executes all game-object mutations on that main thread. Commands are exchanged through a per-launch IPC directory. See `hook/PgvzHook.cs` for the complete source.
 
-- **`pgvz-editor.exe`** — single-file Windows executable, no Python installation needed. Includes the custom icon and Windows version resource `0.0.1.0`.
-- **`pgvz-editor-windows-x64.zip`** — portable-folder build; extract and run `pgvz-editor.exe` inside. Use this variant if a restricted TEMP directory prevents single-file extraction.
+> Back up your saves before trying live memory options. Do not use the offline overwrite page on the same save while a hooked game is running. Test new combinations on a simple level first.
 
-Place the EXE in a writable folder. Backups and exported saves default to `backups\` and `exports\` next to the EXE.
+## Offline save editing
 
-## Features
+The original feature set is unchanged. It includes profile resources/progress, unlock flags, almanac/plant types, independent slots, explicit overwrite with a timestamped backup and readback validation, and copy export. See the UI and source for details.
 
-- Edit coins, adventure level, adventure clears, zombies killed, lifetime coins spent.
-- Toggle minigame / puzzle / survival entry unlocks and hard-adventure flag.
-- Adjust minigame unlock counters (max 20), Vasebreaker and I, Zombie counters (max 10).
-- Discover all 49 plant almanac entries with one click.
-- Rename the player with correct UTF-16LE length handling.
-- Validate all other data and preserve it byte-for-byte: 200 challenge records, 80 purchases, 5 card groups, 200 garden slots, achievements, online records.
-
-## Three explicit save paths
-
-### Create a separate slot (recommended)
-
-Creates the next free `userN.dat`, assigns a new slot ID, unique name and use sequence, backs up `users.dat` + every existing slot, and registers the new ID. Existing profile files are not changed.
-
-### Directly overwrite the loaded save (opt-in)
-
-Footer button **“直接覆盖原档…”** overwrites the loaded, registered `userN.dat` only after:
-
-1. validating all inputs and listing every changed field in a confirmation dialog;
-2. refusing non-live copies/backups, stale editor state, renames and a running `Lawn.exe`;
-3. writing the old slot, `users.dat`, and `overwrite.json` (before/after SHA-256) into `backups\<timestamp>\`;
-4. atomically replacing the slot and fully parsing it again.
-
-Restore by exiting the game and copying the backed-up `userN.dat` back into the game's `userdata` folder. Renaming is intentionally available only through the separate-slot path.
-
-### Export a standalone copy
-
-Writes only the selected destination `.dat`; it does not touch the game directory, `users.dat`, or the source save.
-
-## Supported data
-
-- `%APPDATA%\ZBC\PlantGirlsVsZombies\docs\userdata\userN.dat`, version 16.
-- Related index `users.dat` (old `Sexy.Buffer` string + 555 check) for separate-slot registration.
-- In-progress board saves (`game1_*.dat`) and the unregistered legacy v2 `user3.dat` are deliberately rejected.
-
-Limits enforced by the editor follow game code: coins `0..999999` (AddCoins clamp), adventure level `1..50`, minigame unlocked `0..20` and `<= unlockable`, Vasebreaker/I-Zombie counters `0..10`.
-
-This is an unofficial fan tool and is not affiliated with the game's developers or publishers.
-
-## Run from source
-
-Requires Python 3.10+ with Tkinter. The application itself uses only the standard library.
+The public tests use only generated synthetic v16 saves. No personal save data is included in this repository.
 
 ```powershell
-python save_editor_gui.py
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Build the EXE with PyInstaller:
+Six public tests pass: three synthetic save tests and three live-protocol/catalog/payload tests.
+
+### Verification scope
+
+The live hook was exercised in the real 1.3.1 runtime: startup-hook loading, the MonoMod detour with its original-method trampoline, state polling, and main-thread command dispatch were observed. Exhaustive in-game validation of every switch (all special zombies, roof rows, and every Imitater/upgrade card in every game mode) was not completed before this release. Please report the level/mode, card and steps if something does not behave as expected.
+
+## Code signing
+
+Release executables are Authenticode-signed with the self-signed certificate subject **`Awake1mg`** and a timestamp. Certificate SHA-1 thumbprint: `9CB8DCAFD069213A4BEAE769D6F6294CA914F9A8`.
+
+The public certificate is `docs/Awake1mg-codesign.cer` (also bundled in the portable zip). A self-signed certificate is not publicly trusted by default. On another PC, if Windows shows an unknown-publisher prompt, import only the public certificate into the current user's trusted stores:
+
+```powershell
+certutil -user -addstore Root Awake1mg-codesign.cer
+certutil -user -addstore TrustedPublisher Awake1mg-codesign.cer
+```
+
+Never share a private key. SmartScreen reputation is separate from a valid self-signature.
+
+## Downloads and build
+
+The release provides a single-file `pgvz-editor.exe` and a portable `pgvz-editor-windows-x64.zip` fallback. If the one-file extractor is restricted on your PC, use the zip.
+
+From source:
 
 ```powershell
 python -m pip install pyinstaller
-.\build.ps1 -Python python
+.\build.ps1
+python save_editor_gui.py
 ```
 
-Generated artifacts go to `dist\`; temporary build files are ignored by git.
+`build.ps1` packages the Python sources plus the prebuilt hook files in `hook/`. End users do not need Python or .NET installed. The release archive includes:
 
-## Tests
+- `save_editor_gui.py`, `save_format.py`, `profiles.py`, `live_editor.py`
+- `hook/PgvzHook.cs`, `hook/PgvzHook.dll`, MonoMod RuntimeDetour/Utils and Mono.Cecil runtime DLLs
+- `assets/pgvz-editor.ico`, `docs/icon-256.png`, `docs/Awake1mg-codesign.cer`
+- `LICENSE`, `build.ps1`, `version_info.txt`, launcher batch file
+- `tests/test_self_contained.py`, `tests/test_live_editor.py`
 
-The public tests build a synthetic version-16 profile at runtime, so no personal save data is included:
+Third-party runtime notices are in `docs/THIRD-PARTY-NOTICES.txt`.
 
-```powershell
-python -m unittest discover -s tests -v
-```
-
-They cover a complete parse/roundtrip, validation boundaries, name resizing, independent-slot creation, explicit overwrite with backup, guard paths, and byte-for-byte preservation of unrelated data. The private development suite additionally exercised the real local save snapshot and GUI actions.
-
-## Safety notes
-
-- Editing level, clears or unlock counters writes the stored values; it does not replay rewards or populate achievements/high scores.
-- Direct overwrite does not alter the player name (use a separate slot for renaming).
-- Always close the game before game-directory writes; the GUI blocks when it detects `Lawn.exe`.
-
-## License
-
-[MIT](LICENSE)
+This is an unofficial fan tool, not affiliated with the game's developers or publishers.

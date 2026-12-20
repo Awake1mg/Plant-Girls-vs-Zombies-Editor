@@ -1,4 +1,4 @@
-"""Plant Girls vs. Zombies Save Editor (pgvz-editor) desktop application."""
+"""Plant Girls vs Zombies Editor (pgvz-editor) desktop application."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-__version__ = "0.0.1"
-APP_NAME = "Plant Girls vs. Zombies Save Editor"
+__version__ = "0.0.2"
+APP_NAME = "Plant Girls vs Zombies Editor"
 
 try:
     import ctypes
@@ -49,6 +49,7 @@ from save_format import (  # noqa: E402
     parse_profile,
     read_profile_file,
 )
+from live_editor import LiveMemoryPanel  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Theme
@@ -136,8 +137,8 @@ def is_game_running() -> bool:
 class SaveEditorApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title(f"植物娘大战僵尸 · 存档修改器 v{__version__}")
-        self.geometry("1220x970")
+        self.title(f"{APP_NAME} v{__version__}")
+        self.geometry("1240x1000")
         self.minsize(1120, 900)
         self.configure(bg=BG)
         try:
@@ -354,7 +355,7 @@ class SaveEditorApp(tk.Tk):
         left.grid(row=0, column=0, sticky="w", padx=30, pady=(17, 10))
         tk.Label(
             left,
-            text="植物娘大战僵尸  ·  存档修改器",
+            text="Plant Girls vs Zombies Editor",
             bg=GREEN,
             fg="#FFFFFF",
             font=FONT_TITLE,
@@ -444,6 +445,8 @@ class SaveEditorApp(tk.Tk):
     def _build_notebook(self) -> None:
         self.notebook = ttk.Notebook(self.body, style="Editor.TNotebook")
         self.notebook.grid(row=1, column=0, sticky="nsew")
+        self.memory_panel = LiveMemoryPanel(self.notebook, RESOURCE_DIR, APP_DIR)
+        self.notebook.add(self.memory_panel, text="  阵容与内存  ")
         self._build_resources_tab(self._new_tab("  资源与进度  "))
         self._build_unlocks_tab(self._new_tab("  解锁与模式  "))
         self._build_independent_tab(self._new_tab("  保存方式  "))
@@ -1505,6 +1508,7 @@ class SaveEditorApp(tk.Tk):
             parent=self,
         ):
             return
+        self.memory_panel.shutdown()
         self.destroy()
 
 
