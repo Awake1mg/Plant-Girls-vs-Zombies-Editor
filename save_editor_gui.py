@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 import hashlib
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -13,8 +12,53 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-__version__ = "0.0.2"
+from ui_kit import (
+    ACCENT,
+    ACCENT_BORDER,
+    ACCENT_DARK,
+    ACCENT_SOFT,
+    BG,
+    BORDER,
+    BORDER_STRONG,
+    CARD,
+    DANGER,
+    FAINT,
+    FONT,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_BRAND,
+    FONT_BRAND_SUB,
+    FONT_BUTTON,
+    FONT_BUTTON_SMALL,
+    FONT_NAV,
+    FONT_PAGE,
+    FONT_SECTION,
+    FONT_SMALL,
+    FONT_SUBTITLE,
+    FONT_SUMMARY_VALUE,
+    FONT_TINY,
+    FONT_TITLE,
+    GREEN,
+    GREEN_DARK,
+    INK,
+    MUTED,
+    SURFACE,
+    SURFACE_SOFT,
+    SIDEBAR,
+    SIDEBAR_MUTED,
+    WARN,
+    WARN_BORDER,
+    WARN_SOFT,
+    CheckOption,
+    NavItem,
+    PillButton,
+    _round_rect,
+    configure_ttk,
+)
+
+__version__ = "0.0.3"
 APP_NAME = "Plant Girls vs Zombies Editor"
+APP_TITLE = "植物娘大战僵尸存档修改器"
 
 try:
     import ctypes
@@ -51,72 +95,6 @@ from save_format import (  # noqa: E402
 )
 from live_editor import LiveMemoryPanel  # noqa: E402
 
-# ---------------------------------------------------------------------------
-# Theme
-# ---------------------------------------------------------------------------
-BG = "#F3EFE2"
-CARD = "#FFFDF7"
-INK = "#1F2E28"
-MUTED = "#6A786F"
-GREEN = "#1D5A47"
-GREEN_DARK = "#143F33"
-GREEN_SOFT = "#E5F0E8"
-GREEN_SOFT_BORDER = "#ADCAB5"
-GOLD = "#D9A441"
-GOLD_SOFT = "#FFF5D9"
-GOLD_BORDER = "#E8D49A"
-DANGER = "#AC4236"
-DANGER_SOFT = "#FBEAE5"
-BORDER = "#DAD4C2"
-HEADER_BTN = "#2C705B"
-HEADER_BTN_ACTIVE = "#39876F"
-
-FONT = "Microsoft YaHei UI"
-FONT_TITLE = (FONT, 22, "bold")
-FONT_SUBTITLE = (FONT, 10)
-FONT_SECTION = (FONT, 15, "bold")
-FONT_BODY = (FONT, 10)
-FONT_BODY_BOLD = (FONT, 10, "bold")
-FONT_SMALL = (FONT, 9)
-FONT_TINY = (FONT, 8)
-FONT_TAB = (FONT, 10, "bold")
-FONT_SUMMARY_VALUE = (FONT, 14, "bold")
-FONT_BUTTON = (FONT, 10, "bold")
-FONT_MONO = ("Cascadia Mono", 9)
-
-
-def _flat_button(
-    parent: tk.Misc,
-    text: str,
-    command,
-    *,
-    bg: str,
-    fg: str,
-    hover: str,
-    padx: int = 16,
-    pady: int = 8,
-    font=FONT_BUTTON,
-    **kwargs,
-) -> tk.Button:
-    button = tk.Button(
-        parent,
-        text=text,
-        command=command,
-        bg=bg,
-        fg=fg,
-        activebackground=hover,
-        activeforeground=fg,
-        relief="flat",
-        bd=0,
-        highlightthickness=0,
-        padx=padx,
-        pady=pady,
-        font=font,
-        cursor="hand2",
-        **kwargs,
-    )
-    return button
-
 
 def is_game_running() -> bool:
     """Best-effort check that prevents writing the profile index mid-game."""
@@ -137,9 +115,9 @@ def is_game_running() -> bool:
 class SaveEditorApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title(f"{APP_NAME} v{__version__}")
-        self.geometry("1240x1000")
-        self.minsize(1120, 900)
+        self.title(f"{APP_TITLE} v{__version__}")
+        self.geometry("1260x960")
+        self.minsize(1250, 960)
         self.configure(bg=BG)
         try:
             icon_path = RESOURCE_DIR / "assets" / "pgvz-editor.ico"
@@ -190,7 +168,7 @@ class SaveEditorApp(tk.Tk):
         self.summary_coins_var = tk.StringVar(value="—")
         self.summary_level_var = tk.StringVar(value="—")
         self.summary_check_var = tk.StringVar(value="—")
-        self.almanac_var = tk.StringVar(value="图鉴未载入")
+        self.almanac_var = tk.StringVar(value="未载入")
         self.live_dir_var = tk.StringVar(value="")
         self.status_var = tk.StringVar(value="正在检测游戏存档…")
 
@@ -258,658 +236,446 @@ class SaveEditorApp(tk.Tk):
     # Styling
     # ------------------------------------------------------------------
     def _configure_styles(self) -> None:
-        self.style = ttk.Style(self)
-        try:
-            self.style.theme_use("clam")
-        except tk.TclError:
-            pass
-        self.style.configure(
-            "Editor.TNotebook",
-            background=BG,
-            borderwidth=0,
-            tabmargins=(0, 0, 0, 0),
-        )
-        self.style.configure(
-            "Editor.TNotebook.Tab",
-            background="#E5DFCD",
-            foreground=MUTED,
-            padding=(24, 11),
-            font=FONT_TAB,
-            borderwidth=0,
-        )
-        self.style.map(
-            "Editor.TNotebook.Tab",
-            background=[("selected", CARD), ("active", "#EFEADB")],
-            foreground=[("selected", GREEN_DARK), ("active", INK)],
-            padding=[("selected", (24, 11)), ("!selected", (24, 10))],
-        )
-        self.style.configure(
-            "Field.TEntry",
-            fieldbackground="#FFFEFA",
-            foreground=INK,
-            bordercolor=BORDER,
-            lightcolor=BORDER,
-            darkcolor=BORDER,
-            insertcolor=INK,
-            padding=(9, 7),
-        )
-        self.style.map(
-            "Field.TEntry",
-            bordercolor=[("focus", GREEN), ("disabled", BORDER)],
-            lightcolor=[("focus", GREEN)],
-            darkcolor=[("focus", GREEN)],
-            fieldbackground=[("disabled", "#ECE9DE")],
-        )
-        self.style.configure(
-            "Field.TSpinbox",
-            fieldbackground="#FFFEFA",
-            foreground=INK,
-            bordercolor=BORDER,
-            lightcolor=BORDER,
-            darkcolor=BORDER,
-            arrowcolor=GREEN_DARK,
-            insertcolor=INK,
-            padding=(8, 6),
-        )
-        self.style.map(
-            "Field.TSpinbox",
-            bordercolor=[("focus", GREEN)],
-            lightcolor=[("focus", GREEN)],
-            darkcolor=[("focus", GREEN)],
-        )
-        self.style.configure(
-            "Card.TCheckbutton",
-            background=CARD,
-            foreground=INK,
-            font=FONT_BODY,
-            padding=(2, 4),
-        )
-        self.style.map(
-            "Card.TCheckbutton",
-            background=[("active", CARD)],
-            foreground=[("active", GREEN_DARK)],
-        )
+        self.style = configure_ttk(self)
 
     # ------------------------------------------------------------------
     # Layout
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
-        self._build_header()
+        self.grid_columnconfigure(0, weight=0)
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+        self._build_sidebar()
         self.body = tk.Frame(self, bg=BG)
-        self.body.grid(row=1, column=0, sticky="nsew", padx=26, pady=(14, 10))
+        self.body.grid(row=0, column=1, sticky="nsew")
         self.body.grid_columnconfigure(0, weight=1)
-        self.body.grid_rowconfigure(1, weight=1)
+        self.body.grid_rowconfigure(2, weight=1)
+        self._build_header()
         self._build_summary_cards()
         self._build_notebook()
         self._build_footer()
 
-    def _build_header(self) -> None:
-        header = tk.Frame(self, bg=GREEN, height=112)
-        header.grid(row=0, column=0, sticky="ew")
-        header.grid_propagate(False)
-        header.grid_columnconfigure(0, weight=1)
+    def _build_sidebar(self) -> None:
+        sidebar = tk.Frame(self, bg=SIDEBAR, width=216)
+        sidebar.grid(row=0, column=0, sticky="ns")
+        sidebar.grid_propagate(False)
+        sidebar.pack_propagate(False)
 
-        left = tk.Frame(header, bg=GREEN)
-        left.grid(row=0, column=0, sticky="w", padx=30, pady=(17, 10))
+        brand = tk.Frame(sidebar, bg=SIDEBAR)
+        brand.pack(fill="x", padx=20, pady=(24, 22))
+        mark = tk.Canvas(brand, width=40, height=40, bg=SIDEBAR, highlightthickness=0)
+        mark.pack(side="left")
+        _round_rect(mark, 1, 1, 39, 39, 12, fill="#2B9B78", outline="#2B9B78")
+        mark.create_text(20, 19, text="植", fill="#FFFFFF", font=(FONT, 15, "bold"))
+        brand_text = tk.Frame(brand, bg=SIDEBAR)
+        brand_text.pack(side="left", padx=(10, 0))
         tk.Label(
-            left,
-            text="Plant Girls vs Zombies Editor",
-            bg=GREEN,
-            fg="#FFFFFF",
-            font=FONT_TITLE,
+            brand_text, text="植物娘大战僵尸", bg=SIDEBAR, fg="#FFFFFF",
+            font=(FONT, 12, "bold"), anchor="w",
         ).pack(anchor="w")
         tk.Label(
-            left,
-            textvariable=self.header_meta_var,
-            bg=GREEN,
-            fg="#ADD2BC",
-            font=FONT_SMALL,
-        ).pack(anchor="w", pady=(5, 0))
+            brand_text, text="存档修改器", bg=SIDEBAR, fg=SIDEBAR_MUTED,
+            font=FONT_SMALL, anchor="w",
+        ).pack(anchor="w", pady=(1, 0))
 
-        right = tk.Frame(header, bg=GREEN)
-        right.grid(row=0, column=1, sticky="e", padx=30, pady=22)
-        _flat_button(
-            right,
-            "打开其他存档…",
-            self._open_other,
-            bg=HEADER_BTN,
-            fg="#FFFFFF",
-            hover=HEADER_BTN_ACTIVE,
-            padx=18,
-            pady=10,
-        ).pack(side="right")
-        _flat_button(
-            right,
-            "重新读取原档",
-            self._reset_changes,
-            bg=GREEN,
-            fg="#D8EBDE",
-            hover="#276451",
-            padx=14,
-            pady=10,
-            font=FONT_BODY,
-        ).pack(side="right", padx=(0, 8))
+        self._nav_buttons: dict[str, NavItem] = {}
+        nav = tk.Frame(sidebar, bg=SIDEBAR)
+        nav.pack(fill="x", padx=14, pady=(6, 0))
+        for key, title in (
+            ("live", "阵容与内存"),
+            ("resources", "资源与进度"),
+            ("unlocks", "解锁与模式"),
+            ("save", "保存方式"),
+        ):
+            item = NavItem(nav, title, lambda name=key: self._show_page(name))
+            item.pack(fill="x", pady=3)
+            self._nav_buttons[key] = item
+
+        side_foot = tk.Frame(sidebar, bg=SIDEBAR)
+        side_foot.pack(side="bottom", fill="x", padx=22, pady=22)
+        tk.Label(
+            side_foot, text="PGVZ Editor", bg=SIDEBAR, fg="#DCEFE5",
+            font=FONT_BUTTON_SMALL, anchor="w",
+        ).pack(anchor="w")
+        tk.Label(
+            side_foot, text=f"v{__version__}  ·  仅在本机运行", bg=SIDEBAR,
+            fg=SIDEBAR_MUTED, font=FONT_TINY, anchor="w",
+        ).pack(anchor="w", pady=(2, 0))
+
+    def _build_header(self) -> None:
+        header = tk.Frame(self.body, bg=BG)
+        header.grid(row=0, column=0, sticky="ew", padx=28, pady=(20, 12))
+        header.grid_columnconfigure(0, weight=1)
+        left = tk.Frame(header, bg=BG)
+        left.grid(row=0, column=0, sticky="w")
+        tk.Label(
+            left, textvariable=self.header_meta_var, bg=BG, fg=MUTED,
+            font=FONT_SMALL, anchor="w", justify="left",
+        ).pack(anchor="w")
+        right = tk.Frame(header, bg=BG)
+        right.grid(row=0, column=1, sticky="e")
+        PillButton(
+            right, "重新读取原档", self._reset_changes, variant="ghost",
+            height=36, padx=14, font=FONT_BUTTON_SMALL,
+        ).pack(side="left", padx=(0, 6))
+        PillButton(
+            right, "打开其他存档…", self._open_other, variant="secondary",
+            height=36, padx=16, font=FONT_BUTTON_SMALL,
+        ).pack(side="left")
 
     def _build_summary_cards(self) -> None:
-        row = tk.Frame(self.body, bg=BG)
-        row.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        for index in range(5):
-            row.grid_columnconfigure(index, weight=1, uniform="summary")
+        bar = tk.Frame(
+            self.body, bg=CARD, highlightbackground=BORDER, highlightthickness=1
+        )
+        bar.grid(row=1, column=0, sticky="ew", padx=28, pady=(0, 14))
+        bar.grid_rowconfigure(0, weight=1)
         cards = [
-            ("当前玩家", self.summary_name_var),
-            ("存档槽 / ID", self.summary_slot_var),
-            ("金币", self.summary_coins_var),
-            ("冒险进度", self.summary_level_var),
-            ("格式校验", self.summary_check_var),
+            ("当前玩家", self.summary_name_var, INK),
+            ("存档槽", self.summary_slot_var, INK),
+            ("金币", self.summary_coins_var, INK),
+            ("冒险进度", self.summary_level_var, INK),
+            ("格式校验", self.summary_check_var, GREEN),
         ]
-        for index, (caption, variable) in enumerate(cards):
-            card = tk.Frame(
-                row,
-                bg=CARD,
-                highlightbackground=BORDER,
-                highlightthickness=1,
-                padx=16,
-                pady=10,
-            )
-            card.grid(
-                row=0,
-                column=index,
-                sticky="nsew",
-                padx=(0 if index == 0 else 6, 0 if index == 4 else 6),
-            )
+        for index, (caption, variable, color) in enumerate(cards):
+            column = index * 2
+            bar.grid_columnconfigure(column, weight=1, uniform="summary")
+            cell = tk.Frame(bar, bg=CARD, padx=18, pady=11)
+            cell.grid(row=0, column=column, sticky="nsew")
             tk.Label(
-                card, text=caption, bg=CARD, fg=MUTED, font=FONT_SMALL
+                cell, text=caption, bg=CARD, fg=MUTED, font=FONT_SMALL
             ).pack(anchor="w")
             tk.Label(
-                card,
-                textvariable=variable,
-                bg=CARD,
-                fg=GREEN_DARK,
+                cell, textvariable=variable, bg=CARD, fg=color,
                 font=FONT_SUMMARY_VALUE,
             ).pack(anchor="w", pady=(2, 0))
+            if index < len(cards) - 1:
+                tk.Frame(bar, bg=BORDER, width=1, height=36).grid(
+                    row=0, column=column + 1, sticky="ns", pady=14
+                )
 
-    def _new_tab(self, title: str) -> tk.Frame:
-        frame = tk.Frame(
-            self.notebook,
-            bg=CARD,
-            highlightbackground=BORDER,
-            highlightthickness=1,
-            padx=28,
-            pady=22,
-        )
-        self.notebook.add(frame, text=title)
+    def _new_tab(self, key: str) -> tk.Frame:
+        frame = tk.Frame(self._page_host, bg=CARD, padx=28, pady=20)
+        frame.grid(row=0, column=0, sticky="nsew")
+        self._pages[key] = frame
         return frame
 
     def _build_notebook(self) -> None:
-        self.notebook = ttk.Notebook(self.body, style="Editor.TNotebook")
-        self.notebook.grid(row=1, column=0, sticky="nsew")
-        self.memory_panel = LiveMemoryPanel(self.notebook, RESOURCE_DIR, APP_DIR)
-        self.notebook.add(self.memory_panel, text="  阵容与内存  ")
-        self._build_resources_tab(self._new_tab("  资源与进度  "))
-        self._build_unlocks_tab(self._new_tab("  解锁与模式  "))
-        self._build_independent_tab(self._new_tab("  保存方式  "))
+        self._page_host = tk.Frame(
+            self.body, bg=CARD, highlightbackground=BORDER, highlightthickness=1
+        )
+        self._page_host.grid(row=2, column=0, sticky="nsew", padx=28)
+        self._page_host.grid_rowconfigure(0, weight=1)
+        self._page_host.grid_columnconfigure(0, weight=1)
+        self._pages: dict[str, tk.Frame] = {}
+        self.current_page: str | None = None
+        self.memory_panel = LiveMemoryPanel(self._page_host, RESOURCE_DIR, APP_DIR)
+        self.memory_panel.grid(row=0, column=0, sticky="nsew")
+        self._pages["live"] = self.memory_panel  # type: ignore[assignment]
+        self._build_resources_tab(self._new_tab("resources"))
+        self._build_unlocks_tab(self._new_tab("unlocks"))
+        self._build_independent_tab(self._new_tab("save"))
+        self._show_page("live")
+
+    def _show_page(self, key: str) -> None:
+        page = self._pages.get(key)
+        if page is None:
+            return
+        for name, button in self._nav_buttons.items():
+            button.set_active(name == key)
+        page.tkraise()
+        self.current_page = key
 
     @staticmethod
     def _tab_heading(parent: tk.Misc, title: str, subtitle: str) -> None:
         tk.Label(
-            parent, text=title, bg=CARD, fg=INK, font=FONT_SECTION
+            parent, text=title, bg=CARD, fg=INK, font=FONT_PAGE, anchor="w"
         ).pack(anchor="w")
         tk.Label(
-            parent,
-            text=subtitle,
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
-            justify="left",
-        ).pack(anchor="w", pady=(3, 14))
-
-    def _field_row(
-        self,
-        parent: tk.Misc,
-        row: int,
-        label: str,
-        variable: tk.StringVar,
-        hint: str,
-        *,
-        width: int = 24,
-        spin: tuple[int, int] | None = None,
-        col_offset: int = 0,
-    ) -> tk.Widget:
-        tk.Label(
-            parent,
-            text=label,
-            bg=CARD,
-            fg=INK,
-            font=FONT_BODY_BOLD,
-            anchor="w",
-        ).grid(row=row, column=col_offset, sticky="w", padx=(0, 18), pady=7)
-        if spin is not None:
-            low, high = spin
-            widget = ttk.Spinbox(
-                parent,
-                from_=low,
-                to=high,
-                increment=1,
-                textvariable=variable,
-                style="Field.TSpinbox",
-                width=max(8, width - 4),
-                font=FONT_BODY,
-            )
-        else:
-            widget = ttk.Entry(
-                parent,
-                textvariable=variable,
-                style="Field.TEntry",
-                width=width,
-                font=FONT_BODY,
-            )
-        widget.grid(row=row, column=1 + col_offset, sticky="w", pady=7)
-        tk.Label(
-            parent,
-            text=hint,
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
-            justify="left",
-        ).grid(
-            row=row,
-            column=2 + col_offset,
-            sticky="w",
-            padx=(18, 0),
-            pady=7,
-        )
-        return widget
+            parent, text=subtitle, bg=CARD, fg=MUTED, font=FONT_SMALL,
+            justify="left", anchor="w",
+        ).pack(anchor="w", pady=(3, 12))
 
     def _build_resources_tab(self, tab: tk.Frame) -> None:
         self._tab_heading(
-            tab,
-            "资源、进度与个人记录",
-            "先在内存中修改并校验；确认保存时可另开独立槽位，或经二次确认并自动备份后直接覆盖原档。",
+            tab, "资源与进度", "修改会先保存在内存中，不会立即写入原档。"
         )
-        form = tk.Frame(tab, bg=CARD)
-        form.pack(fill="x", anchor="n")
-        self._field_row(
-            form,
-            0,
-            "玩家名称",
-            self.name_var,
-            "1–32 个字符；长度改变时会自动重建 UTF-16 字符串段",
-            width=28,
+        grid = tk.Frame(tab, bg=CARD)
+        grid.pack(fill="x", anchor="n")
+        for col in range(2):
+            grid.grid_columnconfigure(col, weight=1, uniform="res-field")
+
+        def add_field(
+            row: int,
+            col: int,
+            label: str,
+            variable: tk.StringVar,
+            hint: str,
+            *,
+            spin: tuple[int, int] | None = None,
+        ) -> tk.Widget:
+            padx = (0, 6) if col == 0 else (6, 0)
+            pady = (0, 6) if row < 2 else (0, 0)
+            card = tk.Frame(
+                grid, bg=SURFACE_SOFT, highlightbackground=BORDER,
+                highlightthickness=1, padx=16, pady=9,
+            )
+            card.grid(row=row, column=col, sticky="nsew", padx=padx, pady=pady)
+            tk.Label(
+                card, text=label, bg=SURFACE_SOFT, fg=INK, font=FONT_BODY_BOLD,
+                anchor="w",
+            ).pack(anchor="w")
+            if spin is not None:
+                low, high = spin
+                widget: tk.Widget = ttk.Spinbox(
+                    card, from_=low, to=high, increment=1, textvariable=variable,
+                    style="Clean.TSpinbox", width=9, font=FONT_BODY_BOLD,
+                )
+                widget.pack(anchor="w", pady=(6, 4))
+            else:
+                widget = ttk.Entry(
+                    card, textvariable=variable, style="Clean.TEntry",
+                    width=28, font=FONT_BODY_BOLD,
+                )
+                widget.pack(fill="x", pady=(6, 4))
+            tk.Label(
+                card, text=hint, bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL,
+                anchor="w",
+            ).pack(anchor="w")
+            return widget
+
+        add_field(0, 0, "玩家名称", self.name_var, "1–32 个字符")
+        add_field(0, 1, "金币", self.coins_var, "0 – 999,999")
+        add_field(
+            1, 0, "当前冒险关卡", self.level_var,
+            "1 – 50 · 第 50 关为最终关", spin=(1, 50),
         )
-        self._field_row(
-            form,
-            1,
-            "金币",
-            self.coins_var,
-            "0–999,999；游戏 AddCoins 的最高持有量",
-            width=18,
+        add_field(
+            1, 1, "已通关次数", self.finished_var,
+            "每完整通关一轮 +1，不会补发奖励",
         )
-        self._field_row(
-            form,
-            2,
-            "当前冒险关卡",
-            self.level_var,
-            "1–50；第 50 关为最终关，通关后游戏会回到第 1 关并累计通关次数",
-            width=12,
-            spin=(1, 50),
+        add_field(
+            2, 0, "击杀僵尸数", self.zombies_var, "64 位整数统计值"
         )
-        self._field_row(
-            form,
-            3,
-            "已通关次数",
-            self.finished_var,
-            "每完整通关一轮冒险增加 1；只改该值不会补发奖励",
-            width=16,
+        add_field(
+            2, 1, "累计消费金币", self.moneyspent_var, "不影响当前持有的金币"
         )
-        self._field_row(
-            form,
-            4,
-            "击杀僵尸数",
-            self.zombies_var,
-            "64 位统计值；范围 0–9,223,372,036,854,775,807",
-            width=24,
-        )
-        self._field_row(
-            form,
-            5,
-            "累计消费金币",
-            self.moneyspent_var,
-            "商店消费统计，不影响当前金币；0–2,147,483,647",
-            width=18,
-        )
+
         tip = tk.Frame(
-            tab,
-            bg=GOLD_SOFT,
-            highlightbackground=GOLD_BORDER,
-            highlightthickness=1,
-            padx=16,
-            pady=8,
+            tab, bg=WARN_SOFT, highlightbackground=WARN_BORDER,
+            highlightthickness=1, padx=16, pady=10,
         )
-        tip.pack(fill="x", pady=(14, 0))
+        tip.pack(fill="x", pady=(16, 0))
+        tk.Label(
+            tip, text="提示", bg=WARN_SOFT, fg=WARN, font=FONT_BODY_BOLD
+        ).pack(side="left")
         tk.Label(
             tip,
-            text=(
-                "提示 · 关卡和通关次数是独立字段；改成通关状态不会补发奖励、自动写入最高分或成就，相关解锁请到“解锁与模式”页单独调整。"
-            ),
-            bg=GOLD_SOFT,
-            fg="#795A15",
-            font=FONT_SMALL,
-        ).pack(anchor="w")
+            text="关卡与通关次数独立，修改后不会补发奖励、最高分或成就；相关解锁请在“解锁与模式”中调整。",
+            bg=WARN_SOFT, fg=WARN, font=FONT_SMALL, justify="left",
+        ).pack(side="left", padx=(10, 0))
 
     def _build_unlocks_tab(self, tab: tk.Frame) -> None:
         self._tab_heading(
-            tab,
-            "模式入口、解锁计数与图鉴",
-            "布尔入口与解锁计数来自游戏实际读取的字段；计数上限按游戏自身的钳制值设置。",
+            tab, "解锁与模式",
+            "模式入口、解锁计数与植物图鉴可以分别调整；其余进度保持原样。",
         )
         columns = tk.Frame(tab, bg=CARD)
-        columns.pack(fill="x", anchor="n")
-        columns.grid_columnconfigure(0, weight=1, uniform="unlock-column")
-        columns.grid_columnconfigure(1, weight=1, uniform="unlock-column")
+        columns.pack(fill="x")
+        for col in range(2):
+            columns.grid_columnconfigure(col, weight=1, uniform="unlock-column")
 
-        # Left column: boolean entries and the almanac shortcut.
-        left = tk.Frame(columns, bg=CARD)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 28))
+        left = tk.Frame(
+            columns, bg=SURFACE_SOFT, highlightbackground=BORDER,
+            highlightthickness=1, padx=18, pady=12,
+        )
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         tk.Label(
-            left, text="模式入口", bg=CARD, fg=GREEN_DARK, font=FONT_BODY_BOLD
+            left, text="模式入口", bg=SURFACE_SOFT, fg=INK, font=FONT_SECTION
         ).pack(anchor="w")
         tk.Label(
-            left,
-            text="下列开关分别对应存档中的独立布尔字段。",
-            bg=CARD,
-            fg=MUTED,
+            left, text="按需开启对应玩法入口。", bg=SURFACE_SOFT, fg=MUTED,
             font=FONT_SMALL,
-        ).pack(anchor="w", pady=(2, 7))
-        for var, _field, label in self.boolean_specs[:3]:
-            ttk.Checkbutton(
-                left, text=label, variable=var, style="Card.TCheckbutton"
-            ).pack(anchor="w", pady=1)
-        ttk.Checkbutton(
-            left,
-            text="冒险困难模式（mAdventureModeHard）",
-            variable=self.hard_mode_var,
-            style="Card.TCheckbutton",
-        ).pack(anchor="w", pady=1)
+        ).pack(anchor="w", pady=(2, 8))
+        options = tk.Frame(left, bg=SURFACE_SOFT)
+        options.pack(anchor="w")
+        for idx, (var, _field, label) in enumerate(self.boolean_specs):
+            CheckOption(options, text=label, variable=var).grid(
+                row=idx // 2, column=idx % 2, sticky="w",
+                padx=(0, 10), pady=1,
+            )
 
-        tk.Frame(left, bg=BORDER, height=1).pack(fill="x", pady=(14, 12))
+        right = tk.Frame(
+            columns, bg=SURFACE_SOFT, highlightbackground=BORDER,
+            highlightthickness=1, padx=16, pady=12,
+        )
+        right.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         tk.Label(
-            left, text="植物图鉴", bg=CARD, fg=GREEN_DARK, font=FONT_BODY_BOLD
+            right, text="解锁计数", bg=SURFACE_SOFT, fg=INK, font=FONT_SECTION
         ).pack(anchor="w")
         tk.Label(
-            left,
-            textvariable=self.almanac_var,
-            bg=CARD,
-            fg=INK,
-            font=FONT_BODY_BOLD,
-        ).pack(anchor="w", pady=(5, 6))
-        _flat_button(
-            left,
-            "图鉴一键全开（49 / 49）",
-            self._fill_almanac,
-            bg=GOLD_SOFT,
-            fg="#74520D",
-            hover="#FBE9B8",
-            padx=12,
-            pady=5,
-            font=FONT_SMALL,
-        ).pack(anchor="w")
-        tk.Label(
-            left,
-            text=(
-                "只写入 mPlantTypesUsed[49] 这组布尔位；\n"
-                "不会改动已购卡槽、花园植物或挑战分数。"
-            ),
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
-            justify="left",
-        ).pack(anchor="w", pady=(8, 0))
-
-        # Right column: numeric counters and their one-click fill buttons.
-        right = tk.Frame(columns, bg=CARD)
-        right.grid(row=0, column=1, sticky="nsew", padx=(28, 0))
-        tk.Label(
-            right, text="解锁计数", bg=CARD, fg=GREEN_DARK, font=FONT_BODY_BOLD
-        ).pack(anchor="w")
-        tk.Label(
-            right,
-            text="与上面的模式入口互相独立，可按需分别设置。",
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
-        ).pack(anchor="w", pady=(2, 7))
-        counters = tk.Frame(right, bg=CARD)
+            right, text="可分别设置可解锁上限与已解锁数量。", bg=SURFACE_SOFT,
+            fg=MUTED, font=FONT_SMALL,
+        ).pack(anchor="w", pady=(2, 8))
+        counters = tk.Frame(right, bg=SURFACE_SOFT)
         counters.pack(fill="x")
         counters.grid_columnconfigure(2, weight=1)
 
-        def counter_row(row: int, label: str, var: tk.StringVar, high: int, hint: str):
+        def counter_row(
+            row: int, label: str, var: tk.StringVar, high: int, hint: str
+        ) -> None:
             tk.Label(
-                counters, text=label, bg=CARD, fg=INK, font=FONT_BODY_BOLD
-            ).grid(row=row, column=0, sticky="w", pady=5, padx=(0, 12))
+                counters, text=label, bg=SURFACE_SOFT, fg=INK,
+                font=FONT_BUTTON_SMALL,
+            ).grid(row=row, column=0, sticky="w", pady=4, padx=(0, 8))
             ttk.Spinbox(
-                counters,
-                from_=0,
-                to=high,
-                increment=1,
-                textvariable=var,
-                style="Field.TSpinbox",
-                width=6,
-                font=FONT_BODY,
-            ).grid(row=row, column=1, sticky="w", pady=5)
+                counters, from_=0, to=high, increment=1, textvariable=var,
+                style="Clean.TSpinbox", width=5, font=FONT_SMALL,
+            ).grid(row=row, column=1, sticky="w", pady=4)
             tk.Label(
-                counters, text=hint, bg=CARD, fg=MUTED, font=FONT_SMALL
-            ).grid(row=row, column=2, sticky="w", pady=5, padx=(10, 0))
+                counters, text=hint, bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+            ).grid(row=row, column=2, sticky="w", pady=4, padx=(10, 0))
 
         counter_row(0, "小游戏可解锁上限", self.minigame_limit_var, 20, "0–20")
         counter_row(1, "小游戏已解锁数", self.minigame_unlocked_var, 20, "≤ 上限")
-        _flat_button(
-            counters,
-            "补满 20 / 20",
-            self._fill_minigame_counts,
-            bg=GREEN_SOFT,
-            fg=GREEN_DARK,
-            hover="#D3E6D8",
-            padx=10,
-            pady=4,
-            font=FONT_SMALL,
+        PillButton(
+            counters, "一键补满", self._fill_minigame_counts,
+            variant="soft", height=30, padx=10, font=FONT_BUTTON_SMALL,
         ).grid(row=0, column=3, rowspan=2, padx=(8, 0), sticky="e")
         counter_row(2, "解谜模式已解锁数", self.vasebreaker_var, 10, "0–10")
         counter_row(3, "我是僵尸已解锁数", self.izombie_var, 10, "0–10")
-        _flat_button(
-            counters,
-            "两项都补满至 10",
-            self._fill_puzzle_counts,
-            bg=GREEN_SOFT,
-            fg=GREEN_DARK,
-            hover="#D3E6D8",
-            padx=10,
-            pady=4,
-            font=FONT_SMALL,
+        PillButton(
+            counters, "两项补满", self._fill_puzzle_counts,
+            variant="soft", height=30, padx=10, font=FONT_BUTTON_SMALL,
         ).grid(row=2, column=3, rowspan=2, padx=(8, 0), sticky="e")
 
-        tk.Frame(right, bg=BORDER, height=1).pack(fill="x", pady=(14, 10))
+        almanac = tk.Frame(
+            tab, bg=SURFACE_SOFT, highlightbackground=BORDER,
+            highlightthickness=1, padx=18, pady=10,
+        )
+        almanac.pack(fill="x", pady=(12, 0))
+        left_almanac = tk.Frame(almanac, bg=SURFACE_SOFT)
+        left_almanac.pack(side="left", fill="x", expand=True)
         tk.Label(
-            right,
-            text=(
-                "其余集合数据会完整解析、校验并逐字节保留：\n"
-                "200 条挑战记录 · 80 项已购物品 · 5 组卡槽 · 200 个花园槽位。"
-            ),
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
-            justify="left",
+            left_almanac, text="植物图鉴", bg=SURFACE_SOFT, fg=INK,
+            font=FONT_SECTION,
         ).pack(anchor="w")
+        tk.Label(
+            left_almanac, textvariable=self.almanac_var, bg=SURFACE_SOFT,
+            fg=ACCENT_DARK, font=(FONT, 13, "bold"),
+        ).pack(anchor="w", pady=(3, 2))
+        tk.Label(
+            left_almanac,
+            text="只写入图鉴标记，不影响已购卡槽、花园植物或挑战分数。",
+            bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL,
+        ).pack(anchor="w")
+        PillButton(
+            almanac, "一键全开", self._fill_almanac, variant="soft",
+            height=34, padx=18, font=FONT_BUTTON_SMALL,
+        ).pack(side="right", padx=(14, 0))
+
+        tk.Label(
+            tab,
+            text="其余数据（挑战记录、已购物品、卡组与花园）会完整解析并原样保留。",
+            bg=CARD, fg=FAINT, font=FONT_SMALL,
+        ).pack(anchor="w", pady=(12, 0))
 
     def _build_independent_tab(self, tab: tk.Frame) -> None:
         self._tab_heading(
-            tab,
-            "优先另开独立存档槽，原档不动",
-            "游戏内保存有两种方式：新增独立槽位（推荐，不碰原档）或直接覆盖当前原档（会先自动备份）。",
+            tab, "保存方式",
+            "优先新建独立存档槽，原档保持不动；如需直接覆盖原档，工具会先自动备份。",
         )
         info = tk.Frame(
-            tab,
-            bg=GREEN_SOFT,
-            highlightbackground=GREEN_SOFT_BORDER,
-            highlightthickness=1,
-            padx=16,
-            pady=9,
+            tab, bg=ACCENT_SOFT, highlightbackground=ACCENT_BORDER,
+            highlightthickness=1, padx=18, pady=11,
         )
         info.pack(fill="x")
         tk.Label(
-            info,
-            text="独立存档槽会做什么？",
-            bg=GREEN_SOFT,
-            fg=GREEN_DARK,
-            font=FONT_BODY_BOLD,
+            info, text="新建独立存档槽", bg=ACCENT_SOFT, fg=ACCENT_DARK,
+            font=FONT_SECTION,
         ).pack(anchor="w")
-        bullets = (
-            "①  先在工具目录的 backups\\时间戳\\ 备份 users.dat 与所有已登记的原档案。",
-            "②  新建下一号未占用的 userN.dat，并重写其中的档案 ID、名字和使用序号。",
-            "③  备份后把新 ID 登记到 users.dat；活动用户仍是原档案，所有已有 userN.dat 均逐字节不变。",
-            "④  进入游戏后，在档案选择界面选择新名字，即可使用修改后的独立存档。",
-        )
-        for text in bullets:
-            tk.Label(
-                info,
-                text=text,
-                bg=GREEN_SOFT,
-                fg=GREEN_DARK,
-                font=FONT_SMALL,
-                justify="left",
-            ).pack(anchor="w", pady=(1, 0))
-
-        name_row = tk.Frame(tab, bg=CARD)
-        name_row.pack(fill="x", pady=(10, 5))
         tk.Label(
-            name_row,
-            text="新存档里的玩家名",
-            bg=CARD,
-            fg=INK,
-            font=FONT_BODY_BOLD,
+            info, text="推荐 · 不会改动任何已有存档", bg=ACCENT_SOFT,
+            fg=ACCENT, font=FONT_SMALL,
+        ).pack(anchor="w", pady=(2, 8))
+        for text in (
+            "① 先备份 users.dat 和所有已登记的玩家存档。",
+            "② 新建下一个空闲的 userN.dat，写入新的档案 ID、名字和使用序号。",
+            "③ 备份后把新 ID 登记到 users.dat：当前活动档案不变，已有存档逐字节保留。",
+            "④ 重新进入游戏，在档案选择界面选择新名字即可使用。",
+        ):
+            tk.Label(
+                info, text=text, bg=ACCENT_SOFT, fg=ACCENT_DARK,
+                font=FONT_SMALL, justify="left", anchor="w",
+            ).pack(anchor="w", pady=1)
+
+        form = tk.Frame(
+            tab, bg=SURFACE, highlightbackground=BORDER,
+            highlightthickness=1, padx=18, pady=10,
+        )
+        form.pack(fill="x", pady=(12, 0))
+        tk.Label(
+            form, text="新存档玩家名", bg=SURFACE, fg=INK, font=FONT_BODY_BOLD
         ).pack(side="left")
         ttk.Entry(
-            name_row,
-            textvariable=self.new_slot_name_var,
-            style="Field.TEntry",
-            width=30,
-            font=FONT_BODY,
-        ).pack(side="left", padx=(18, 0))
+            form, textvariable=self.new_slot_name_var, style="Clean.TEntry",
+            width=28, font=FONT_BODY_BOLD,
+        ).pack(side="left", padx=(14, 0))
         tk.Label(
-            name_row,
-            text="必须唯一；可中文，最多 32 个字符",
-            bg=CARD,
-            fg=MUTED,
+            form, text="必须唯一 · 最多 32 个字符", bg=SURFACE, fg=MUTED,
             font=FONT_SMALL,
-        ).pack(side="left", padx=(16, 0))
-
-        action_row = tk.Frame(tab, bg=CARD)
-        action_row.pack(fill="x", pady=(2, 5))
-        self.create_slot_button = _flat_button(
-            action_row,
-            "创建独立存档槽并保存",
-            self._create_slot,
-            bg=GREEN,
-            fg="#FFFFFF",
-            hover="#27745C",
-            padx=22,
-            pady=9,
-        )
-        self.create_slot_button.pack(side="left")
+        ).pack(side="left", padx=(12, 0))
         tk.Label(
-            action_row,
-            text="检测到 Lawn.exe 正在运行时会阻止写入，避免游戏退出时覆盖索引。",
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
-        ).pack(side="left", padx=(16, 0))
+            tab, text="写入前请完全退出游戏；检测到 Lawn.exe 正在运行时会阻止写入。",
+            bg=CARD, fg=MUTED, font=FONT_SMALL,
+        ).pack(anchor="w", pady=(6, 0))
 
         tk.Label(
-            tab,
-            textvariable=self.live_dir_var,
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_TINY,
-        ).pack(anchor="w", pady=(0, 4))
+            tab, textvariable=self.live_dir_var, bg=CARD, fg=FAINT,
+            font=FONT_TINY, anchor="w", justify="left", wraplength=880,
+        ).pack(anchor="w", pady=(10, 3))
         slots_box = tk.Frame(
-            tab,
-            bg="#F8F5EC",
-            highlightbackground=BORDER,
+            tab, bg=SURFACE_SOFT, highlightbackground=BORDER,
             highlightthickness=1,
         )
         slots_box.pack(fill="x")
         self.slots_text = tk.Text(
-            slots_box,
-            height=3,
-            bg="#F8F5EC",
-            fg=INK,
-            font=FONT_SMALL,
-            relief="flat",
-            bd=0,
-            padx=12,
-            pady=6,
-            wrap="word",
-            cursor="arrow",
+            slots_box, height=3, bg=SURFACE_SOFT, fg=INK, font=FONT_SMALL,
+            relief="flat", bd=0, padx=14, pady=10, wrap="word",
+            cursor="arrow", highlightthickness=0,
         )
         self.slots_text.pack(fill="x")
         self.slots_text.configure(state="disabled")
 
         tk.Label(
             tab,
-            text="底部“直接覆盖原档…”仅对游戏目录里已登记的档案开放；只想导出文件请用“导出副本…”。",
-            bg=CARD,
-            fg=MUTED,
-            font=FONT_SMALL,
+            text="直接覆盖仅对游戏目录中已登记的档案开放；只想导出文件，请使用“导出副本”。",
+            bg=CARD, fg=MUTED, font=FONT_SMALL,
         ).pack(anchor="w", pady=(7, 0))
 
     def _build_footer(self) -> None:
-        footer = tk.Frame(self, bg="#E8E1CF", height=72)
-        footer.grid(row=2, column=0, sticky="ew")
-        footer.grid_propagate(False)
+        footer = tk.Frame(self.body, bg=BG)
+        footer.grid(row=3, column=0, sticky="ew", padx=28, pady=(12, 18))
         footer.grid_columnconfigure(0, weight=1)
         self.status_label = tk.Label(
-            footer,
-            textvariable=self.status_var,
-            bg="#E8E1CF",
-            fg=GREEN_DARK,
-            font=FONT_BODY_BOLD,
-            anchor="w",
-            justify="left",
+            footer, textvariable=self.status_var, bg=BG, fg=GREEN_DARK,
+            font=FONT_BODY_BOLD, anchor="w", justify="left",
         )
-        self.status_label.grid(row=0, column=0, sticky="w", padx=28, pady=18)
-        buttons = tk.Frame(footer, bg="#E8E1CF")
-        buttons.grid(row=0, column=1, sticky="e", padx=24, pady=13)
-        _flat_button(
-            buttons,
-            "导出副本…",
-            self._export_copy,
-            bg="#FBF8EF",
-            fg=INK,
-            hover="#F0EAD9",
-            padx=16,
-            pady=9,
+        self.status_label.grid(row=0, column=0, sticky="w")
+        buttons = tk.Frame(footer, bg=BG)
+        buttons.grid(row=0, column=1, sticky="e", padx=(12, 0))
+        PillButton(
+            buttons, "导出副本…", self._export_copy, variant="secondary",
+            height=38, padx=16, font=FONT_BUTTON_SMALL,
         ).pack(side="left", padx=(0, 8))
-        _flat_button(
-            buttons,
-            "直接覆盖原档…",
-            self._overwrite_original,
-            bg=DANGER_SOFT,
-            fg=DANGER,
-            hover="#F3D1C8",
-            padx=14,
-            pady=9,
+        PillButton(
+            buttons, "直接覆盖原档…", self._overwrite_original, variant="danger",
+            height=38, padx=16, font=FONT_BUTTON_SMALL,
         ).pack(side="left", padx=(0, 8))
-        _flat_button(
-            buttons,
-            "另开独立存档槽并保存",
-            self._create_slot,
-            bg=GOLD,
-            fg=GREEN_DARK,
-            hover="#E6B452",
-            padx=20,
-            pady=9,
-        ).pack(side="left")
+        self.create_slot_button = PillButton(
+            buttons, "另开独立存档槽并保存", self._create_slot, variant="primary",
+            height=38, padx=18, font=FONT_BUTTON_SMALL,
+        )
+        self.create_slot_button.pack(side="left")
 
     # ------------------------------------------------------------------
     # Loading and live state
@@ -1010,15 +776,15 @@ class SaveEditorApp(tk.Tk):
 
     def _refresh_almanac(self) -> None:
         if not self.parsed:
-            self.almanac_var.set("图鉴未载入")
+            self.almanac_var.set("未载入")
             return
         found = sum(self.parsed.plant_types_used)
         if self._plant_all_pending is True and found < 49:
-            self.almanac_var.set(f"图鉴发现：待写入 49 / 49（原 {found} / 49）")
+            self.almanac_var.set(f"待写入 49 / 49（当前 {found} / 49）")
         elif self._plant_all_pending is False and found:
-            self.almanac_var.set("图鉴发现：待写入 0 / 49")
+            self.almanac_var.set("待写入 0 / 49")
         else:
-            self.almanac_var.set(f"图鉴发现：{found} / 49")
+            self.almanac_var.set(f"已发现 {found} / 49")
 
     def _refresh_live_info(self) -> None:
         directory = self.userdata_dir
@@ -1029,7 +795,7 @@ class SaveEditorApp(tk.Tk):
         else:
             try:
                 rows = list_profile_slots(directory)
-                lines.append(f"游戏当前已登记 {len(rows)} 个档案（users.dat）：")
+                lines.append(f"已登记 {len(rows)} 个存档：")
                 for row in rows:
                     tag = "当前活动" if row["is_active"] else "可选"
                     if row["supported"]:
@@ -1111,13 +877,13 @@ class SaveEditorApp(tk.Tk):
         if errors:
             more = f"（另有 {len(errors) - 1} 项）" if len(errors) > 1 else ""
             self.status_label.configure(fg=DANGER)
-            self.status_var.set(f"! 请先修正：{errors[0]}{more}  ·  原档仍未改动")
+            self.status_var.set(f"请先修正：{errors[0]}{more} · 原档未改动")
         elif changes:
-            self.status_label.configure(fg="#805A10")
-            self.status_var.set(f"● 有 {len(changes)} 项修改尚未写入  ·  原档仍未改动")
+            self.status_label.configure(fg=WARN)
+            self.status_var.set(f"有 {len(changes)} 项修改尚未保存 · 原档未改动")
         else:
             self.status_label.configure(fg=GREEN_DARK)
-            self.status_var.set("● 已通过完整结构校验  ·  当前没有修改")
+            self.status_var.set("已通过结构校验 · 当前没有修改")
 
     def _on_ui_change(self, *_args) -> None:
         if self.loading:
@@ -1199,7 +965,7 @@ class SaveEditorApp(tk.Tk):
         return str(value)
 
     def _change_preview(self, changes: dict[str, Any], parsed: Any) -> str:
-        labels = {"mName": "玩家名称", "mPlantTypesUsed": "图鉴发现"}
+        labels = {"mName": "玩家名称", "mPlantTypesUsed": "植物图鉴"}
         for _var, field, label, _limits in self.numeric_specs:
             labels[field] = label
         for _var, field, label in self.boolean_specs:

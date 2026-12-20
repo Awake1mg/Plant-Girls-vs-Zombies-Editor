@@ -22,6 +22,27 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from profiles import default_userdata_dir, unique_backup_dir
+from ui_kit import (
+    ACCENT,
+    ACCENT_DARK,
+    BORDER,
+    CARD,
+    DANGER,
+    FAINT,
+    FONT,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_BUTTON_SMALL,
+    FONT_PAGE,
+    FONT_SECTION,
+    FONT_SMALL,
+    FONT_TINY,
+    INK,
+    MUTED,
+    SURFACE_SOFT,
+    PillButton,
+    ToggleCard,
+)
 
 
 class _ProcessBasicInformation(ctypes.Structure):
@@ -128,6 +149,7 @@ ZOMBIE_NAMES = [
 
 SEED_IMITATER = 53
 SEED_PUMPKIN = 30
+MAX_PLANT_COLUMNS = 9
 PATTERNS = {"指定单行": "single", "各行均匀": "uniform", "随机行": "random"}
 
 
@@ -405,20 +427,10 @@ class LiveMemoryController:
 
 
 class LiveMemoryPanel(tk.Frame):
-    """The 阵容与内存 notebook page."""
-
-    CARD = "#FFFDF7"
-    INK = "#1F2E28"
-    MUTED = "#6A786F"
-    GREEN = "#1D5A47"
-    GREEN_DARK = "#143F33"
-    BORDER = "#DAD4C2"
-    SOFT = "#E5F0E8"
-    GOLD_SOFT = "#FFF5D9"
-    DANGER = "#AC4236"
+    """The 阵容与内存 page."""
 
     def __init__(self, parent: tk.Misc, resource_dir: Path, app_dir: Path) -> None:
-        super().__init__(parent, bg=self.CARD, padx=22, pady=16)
+        super().__init__(parent, bg=CARD, padx=28, pady=18)
         self.controller = LiveMemoryController(resource_dir, app_dir)
         self._closed = False
         self.v_purple = tk.BooleanVar()
@@ -428,121 +440,241 @@ class LiveMemoryPanel(tk.Frame):
         self.v_pattern = tk.StringVar(value="指定单行")
         self.v_zrow = tk.IntVar(value=1)
         self.v_zcount = tk.IntVar(value=6)
+        self.v_plant_row = tk.IntVar(value=1)
+        self.v_plant_col = tk.IntVar(value=1)
         self.v_pattern.trace_add("write", lambda *_: self._update_row_state())
         self.v_zrow.trace_add("write", lambda *_: self._update_row_state())
         self._slot_boxes: list[ttk.Combobox] = []
         self._slot_labels: list[tk.Label] = []
-        self._last_packet_text = ""
+        self._last_packet_text: str | None = None
         self._build()
         self.after(80, self._poll)
 
-    def _label(self, parent: tk.Misc, text: str, *, fg: str | None = None, bold: bool = False, size: int = 10) -> tk.Label:
-        return tk.Label(
-            parent, text=text, bg=self.CARD, fg=fg or self.INK,
-            font=("Microsoft YaHei UI", size, "bold" if bold else "normal"), anchor="w",
-        )
-
     def _build(self) -> None:
-        self._label(self, "阵容与内存修改", bold=True, size=15).pack(anchor="w")
-        self._label(
-            self, "作用于实时游戏进程；只在本次启动内生效，不修改游戏文件，也不会改动磁盘上的存档。",
-            fg=self.MUTED, size=9,
-        ).pack(anchor="w", pady=(2, 7))
+        tk.Label(
+            self, text="阵容与内存", bg=CARD, fg=INK, font=FONT_PAGE,
+            anchor="w",
+        ).pack(anchor="w")
+        tk.Label(
+            self,
+            text="连接游戏后可实时修改当前关卡；不会直接改写磁盘上的存档。",
+            bg=CARD, fg=MUTED, font=FONT_SMALL, anchor="w",
+        ).pack(anchor="w", pady=(3, 8))
 
-        connect = tk.Frame(self, bg=self.SOFT, padx=10, pady=7)
+        # --- Connection bar -------------------------------------------------
+        connect = tk.Frame(
+            self, bg=SURFACE_SOFT, highlightbackground=BORDER,
+            highlightthickness=1, padx=12, pady=8,
+        )
         connect.pack(fill="x")
         self.game_var = tk.StringVar(value=str(self.controller.game_exe))
-        tk.Entry(connect, textvariable=self.game_var, font=("Microsoft YaHei UI", 9), relief="flat",
-                 bg="#FFFEFA", fg=self.INK).pack(side="left", fill="x", expand=True, ipady=4)
-        ttk.Button(connect, text="选择游戏…", command=self._choose_game).pack(side="left", padx=(6, 0))
-        ttk.Button(connect, text="启动游戏并启用", command=self._launch).pack(side="left", padx=(6, 0))
-        self.connect_label = self._label(connect, "未连接", fg=self.DANGER, bold=True, size=9)
-        self.connect_label.configure(bg=self.SOFT)
-        self.connect_label.pack(side="left", padx=(10, 4))
+        self.game_entry = ttk.Entry(
+            connect, textvariable=self.game_var, style="Clean.TEntry",
+            font=FONT_SMALL,
+        )
+        self.game_entry.pack(side="left", fill="x", expand=True)
+        PillButton(
+            connect, "选择游戏", self._choose_game, variant="secondary",
+            height=32, padx=14, font=FONT_BUTTON_SMALL,
+        ).pack(side="left", padx=(8, 0))
+        PillButton(
+            connect, "启动游戏并启用", self._launch, variant="primary",
+            height=32, padx=16, font=FONT_BUTTON_SMALL,
+        ).pack(side="left", padx=(8, 0))
+        self.connect_label = tk.Label(
+            connect, text="未连接", bg=SURFACE_SOFT, fg=DANGER,
+            font=FONT_BUTTON_SMALL,
+        )
+        self.connect_label.pack(side="left", padx=(12, 2))
 
-        toggles = tk.Frame(self, bg=self.CARD)
-        toggles.pack(fill="x", pady=(5, 0))
+        # --- Feature switches ----------------------------------------------
+        toggles = tk.Frame(self, bg=CARD)
+        toggles.pack(fill="x", pady=(10, 0))
         for col in range(2):
-            toggles.grid_columnconfigure(col, weight=1)
-        for idx, (variable, text) in enumerate(
-            (
-                (self.v_purple, "紫卡无需前置植物（含升级卡免前置；同时免阳光/冷却，便于种植）"),
-                (self.v_sun, "无限阳光（锁定为 9990）"),
-                (self.v_ladder, "南瓜壳自动带梯子（陆路行）"),
-                (self.v_row, "整行复制模式（手动种 1 株后自动补齐本行）"),
+            toggles.grid_columnconfigure(col, weight=1, uniform="live-toggle")
+        features = (
+            (self.v_purple, "紫卡免前置", "升级卡同样生效，并免除阳光消耗与冷却"),
+            (self.v_sun, "无限阳光", "阳光数量持续锁定为 9990"),
+            (self.v_ladder, "南瓜壳自动加梯", "陆路行上新出现的南瓜壳自动带上梯子"),
+            (self.v_row, "整行复制模式", "手动种下 1 株后，自动补齐同一行"),
+        )
+        for idx, (variable, title, caption) in enumerate(features):
+            card = ToggleCard(
+                toggles, title=title, caption=caption, variable=variable,
+                command=self._send_settings,
             )
-        ):
-            cb = ttk.Checkbutton(toggles, text=text, variable=variable, command=self._send_settings,
-                                 style="Card.TCheckbutton")
-            cb.grid(row=idx // 2, column=idx % 2, sticky="w", padx=(0, 12), pady=0)
+            card.grid(
+                row=idx // 2, column=idx % 2, sticky="ew",
+                padx=(0, 5) if idx % 2 == 0 else (5, 0),
+                pady=(0, 6) if idx < 2 else (0, 0),
+            )
 
-        lineup = tk.Frame(self, bg=self.CARD)
-        lineup.pack(fill="x", pady=(4, 0))
-        header = tk.Frame(lineup, bg=self.CARD)
+        # --- Lineup ---------------------------------------------------------
+        lineup = tk.Frame(self, bg=CARD)
+        lineup.pack(fill="x", pady=(10, 0))
+        header = tk.Frame(lineup, bg=CARD)
         header.pack(fill="x")
-        self._label(header, "当前关卡卡槽（选择即改）", bold=True).pack(side="left")
-        self._label(header, "  模仿者目标：", fg=self.MUTED, size=9).pack(side="left")
+        tk.Label(
+            header, text="卡槽阵容", bg=CARD, fg=INK, font=FONT_SECTION
+        ).pack(side="left")
+        tk.Label(
+            header, text="选择即修改当前对局", bg=CARD, fg=MUTED,
+            font=FONT_SMALL,
+        ).pack(side="left", padx=(10, 0), pady=(2, 0))
+        PillButton(
+            header, "保存当前阵容到游戏存档", self._save_lineup,
+            variant="soft", height=34, padx=14, font=FONT_BUTTON_SMALL,
+        ).pack(side="right")
+        target = tk.Frame(header, bg=CARD)
+        target.pack(side="right", padx=(0, 12))
+        tk.Label(
+            target, text="模仿者目标", bg=CARD, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
         self.v_target = tk.StringVar(value=PLANT_NAMES[0])
-        ttk.Combobox(header, textvariable=self.v_target, values=PLANT_NAMES, state="readonly",
-                     width=13, font=("Microsoft YaHei UI", 9)).pack(side="left")
-        self._label(header, "  （选“模仿者”时生效）", fg=self.MUTED, size=8).pack(side="left")
-        ttk.Button(header, text="保存当前阵容到游戏存档", command=self._save_lineup).pack(side="right")
-        grid = tk.Frame(lineup, bg=self.CARD)
-        grid.pack(fill="x", pady=(3, 0))
+        ttk.Combobox(
+            target, textvariable=self.v_target, values=PLANT_NAMES,
+            state="readonly", width=12, style="Clean.TCombobox",
+            font=FONT_SMALL,
+        ).pack(side="left", padx=(6, 0))
+
+        grid = tk.Frame(lineup, bg=CARD)
+        grid.pack(fill="x", pady=(8, 0))
+        for col in range(5):
+            grid.grid_columnconfigure(col, weight=1, uniform="slot")
         for i in range(10):
-            colpair = i // 5
-            row = i % 5
-            label = self._label(grid, f"卡槽 {i + 1}", fg=self.MUTED, size=9)
-            label.grid(row=row, column=colpair * 2, sticky="w", padx=(0, 3), pady=1)
-            box = ttk.Combobox(grid, values=PLANT_NAMES, state="disabled", width=19,
-                               font=("Microsoft YaHei UI", 9))
-            box.grid(row=row, column=colpair * 2 + 1, sticky="w", padx=(0, 24), pady=1)
-            box.bind("<<ComboboxSelected>>", lambda _event, index=i: self._slot_changed(index))
+            row, col = divmod(i, 5)
+            card = tk.Frame(
+                grid, bg=SURFACE_SOFT, highlightbackground=BORDER,
+                highlightthickness=1, padx=10, pady=5,
+            )
+            card.grid(
+                row=row, column=col, sticky="nsew",
+                padx=(0 if col == 0 else 4, 0 if col == 4 else 4),
+                pady=(0, 4),
+            )
+            label = tk.Label(
+                card, text=f"卡槽 {i + 1}", bg=SURFACE_SOFT, fg=MUTED,
+                font=FONT_TINY, anchor="w",
+            )
+            label.pack(anchor="w")
+            box = ttk.Combobox(
+                card, values=PLANT_NAMES, state="disabled", width=10,
+                style="Clean.TCombobox", font=FONT_SMALL,
+            )
+            box.pack(fill="x", pady=(2, 0))
+            box.bind(
+                "<<ComboboxSelected>>",
+                lambda _event, index=i: self._slot_changed(index),
+            )
             self._slot_labels.append(label)
             self._slot_boxes.append(box)
-        for col in (1, 3):
-            grid.grid_columnconfigure(col, weight=1)
 
-        rowbar = tk.Frame(self, bg=self.GOLD_SOFT, padx=10, pady=6)
-        rowbar.pack(fill="x", pady=(4, 0))
-        self._label(rowbar, "整行种植", bold=True).configure(bg=self.GOLD_SOFT)
-        rowbar.winfo_children()[0].configure(bg=self.GOLD_SOFT)
+        # --- Quick tools ----------------------------------------------------
+        tools = tk.Frame(
+            self, bg=SURFACE_SOFT, highlightbackground=BORDER,
+            highlightthickness=1, padx=16, pady=7,
+        )
+        tools.pack(fill="x", pady=(2, 0))
+
+        plant_row = tk.Frame(tools, bg=SURFACE_SOFT)
+        plant_row.pack(fill="x")
+        tk.Label(
+            plant_row, text="批量种植", bg=SURFACE_SOFT, fg=INK,
+            font=FONT_BODY_BOLD,
+        ).pack(side="left")
         self.v_plant = tk.StringVar(value=PLANT_NAMES[0])
-        ttk.Combobox(rowbar, textvariable=self.v_plant, values=PLANT_NAMES, state="readonly", width=16,
-                     font=("Microsoft YaHei UI", 9)).pack(side="left", padx=(5, 8))
-        tk.Label(rowbar, text="行", bg=self.GOLD_SOFT, fg=self.INK, font=("Microsoft YaHei UI", 9)).pack(side="left")
-        ttk.Spinbox(rowbar, from_=1, to=6, width=3, textvariable=self.v_plant_row if hasattr(self, "v_plant_row") else self._make_plant_row_var()).pack(side="left", padx=(2, 8))
-        ttk.Button(rowbar, text="立即种满这一行", command=self._plant_row).pack(side="left")
-        self._label(rowbar, "（只种可种位置）", fg=self.MUTED, size=8).configure(bg=self.GOLD_SOFT)
-        rowbar.winfo_children()[-1].configure(bg=self.GOLD_SOFT)
+        ttk.Combobox(
+            plant_row, textvariable=self.v_plant, values=PLANT_NAMES,
+            state="readonly", width=11, style="Clean.TCombobox",
+            font=FONT_SMALL,
+        ).pack(side="left", padx=(10, 8))
+        tk.Label(
+            plant_row, text="第", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        ttk.Spinbox(
+            plant_row, from_=1, to=6, width=3, textvariable=self.v_plant_row,
+            style="Clean.TSpinbox", font=FONT_SMALL,
+        ).pack(side="left", padx=4)
+        tk.Label(
+            plant_row, text="行", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        PillButton(
+            plant_row, "种满整行", self._plant_row, variant="secondary",
+            height=32, padx=14, font=FONT_BUTTON_SMALL,
+        ).pack(side="left", padx=(8, 0))
+        tk.Frame(plant_row, bg=BORDER, width=1, height=22).pack(
+            side="left", padx=(12, 12)
+        )
+        tk.Label(
+            plant_row, text="第", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        ttk.Spinbox(
+            plant_row, from_=1, to=MAX_PLANT_COLUMNS, width=3,
+            textvariable=self.v_plant_col, style="Clean.TSpinbox",
+            font=FONT_SMALL,
+        ).pack(side="left", padx=4)
+        tk.Label(
+            plant_row, text="列", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        PillButton(
+            plant_row, "种满整列", self._plant_column, variant="secondary",
+            height=32, padx=14, font=FONT_BUTTON_SMALL,
+        ).pack(side="left", padx=(8, 0))
 
-        spawn = tk.Frame(self, bg=self.CARD)
-        spawn.pack(fill="x", pady=(4, 0))
-        self._label(spawn, "自定义出怪", bold=True).pack(anchor="w")
-        bar = tk.Frame(spawn, bg=self.CARD)
-        bar.pack(fill="x", pady=(2, 0))
+        spawn_row = tk.Frame(tools, bg=SURFACE_SOFT)
+        spawn_row.pack(fill="x", pady=(6, 0))
+        tk.Label(
+            spawn_row, text="自定义出怪", bg=SURFACE_SOFT, fg=INK,
+            font=FONT_BODY_BOLD,
+        ).pack(side="left")
         self.v_zombie = tk.StringVar(value=ZOMBIE_NAMES[0])
-        ttk.Combobox(bar, textvariable=self.v_zombie, values=ZOMBIE_NAMES, state="readonly", width=16,
-                     font=("Microsoft YaHei UI", 9)).pack(side="left")
-        self._label(bar, "  分布", fg=self.MUTED, size=9).pack(side="left")
-        ttk.Combobox(bar, textvariable=self.v_pattern, values=list(PATTERNS), state="readonly", width=9,
-                     font=("Microsoft YaHei UI", 9)).pack(side="left", padx=(3, 0))
-        self._label(bar, "  行", fg=self.MUTED, size=9).pack(side="left")
-        self.zrow_box = ttk.Spinbox(bar, from_=1, to=6, width=3, textvariable=self.v_zrow)
-        self.zrow_box.pack(side="left", padx=(2, 0))
-        self._label(bar, "  数量", fg=self.MUTED, size=9).pack(side="left")
-        ttk.Spinbox(bar, from_=1, to=50, width=3, textvariable=self.v_zcount).pack(side="left", padx=(2, 0))
-        ttk.Button(bar, text="生成僵尸", command=self._spawn).pack(side="left", padx=(8, 0))
-        ttk.Button(bar, text="清除场上僵尸", command=self._clear_zombies).pack(side="left", padx=(5, 0))
+        ttk.Combobox(
+            spawn_row, textvariable=self.v_zombie, values=ZOMBIE_NAMES,
+            state="readonly", width=11, style="Clean.TCombobox",
+            font=FONT_SMALL,
+        ).pack(side="left", padx=(10, 8))
+        tk.Label(
+            spawn_row, text="分布", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        ttk.Combobox(
+            spawn_row, textvariable=self.v_pattern, values=list(PATTERNS),
+            state="readonly", width=8, style="Clean.TCombobox",
+            font=FONT_SMALL,
+        ).pack(side="left", padx=(4, 8))
+        tk.Label(
+            spawn_row, text="行", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        self.zrow_box = ttk.Spinbox(
+            spawn_row, from_=1, to=6, width=3, textvariable=self.v_zrow,
+            style="Clean.TSpinbox", font=FONT_SMALL,
+        )
+        self.zrow_box.pack(side="left", padx=(4, 8))
+        tk.Label(
+            spawn_row, text="数量", bg=SURFACE_SOFT, fg=MUTED, font=FONT_SMALL
+        ).pack(side="left")
+        ttk.Spinbox(
+            spawn_row, from_=1, to=50, width=3, textvariable=self.v_zcount,
+            style="Clean.TSpinbox", font=FONT_SMALL,
+        ).pack(side="left", padx=(4, 10))
+        PillButton(
+            spawn_row, "生成僵尸", self._spawn, variant="secondary",
+            height=32, padx=14, font=FONT_BUTTON_SMALL,
+        ).pack(side="left")
+        PillButton(
+            spawn_row, "清除僵尸", self._clear_zombies, variant="danger-quiet",
+            height=32, padx=12, font=FONT_BUTTON_SMALL,
+        ).pack(side="left", padx=(4, 0))
 
-        self.status_var = tk.StringVar(value="等待启动：点击“启动游戏并启用”，进入任意关卡后使用。")
-        tk.Label(self, textvariable=self.status_var, bg=self.SOFT, fg=self.GREEN_DARK, anchor="w",
-                 justify="left", font=("Microsoft YaHei UI", 9), padx=8, pady=5).pack(fill="x", pady=(6, 0))
+        self.status_var = tk.StringVar(
+            value="尚未连接游戏。点击“启动游戏并启用”，进入关卡后即可修改。"
+        )
+        self.status_label = tk.Label(
+            self, textvariable=self.status_var, bg="#EDF5F0", fg=ACCENT_DARK,
+            anchor="w", justify="left", font=FONT_SMALL, padx=12, pady=5,
+            wraplength=780,
+        )
+        self.status_label.pack(fill="x", pady=(8, 0))
         self._update_row_state()
-
-    def _make_plant_row_var(self) -> tk.IntVar:
-        self.v_plant_row = tk.IntVar(value=1)
-        return self.v_plant_row
 
     def _choose_game(self) -> None:
         path = filedialog.askopenfilename(
@@ -593,6 +725,15 @@ class LiveMemoryPanel(tk.Frame):
         imitate = self._target_seed() if seed == SEED_IMITATER else -1
         self.controller.send(self._settings(), "plant_row", row=row, seed=seed, imitater=imitate)
 
+    def _plant_column(self) -> None:
+        try:
+            column = max(1, min(MAX_PLANT_COLUMNS, int(self.v_plant_col.get()))) - 1
+            seed = PLANT_NAMES.index(self.v_plant.get())
+        except (ValueError, tk.TclError):
+            return
+        imitate = self._target_seed() if seed == SEED_IMITATER else -1
+        self.controller.send(self._settings(), "plant_column", column=column, seed=seed, imitater=imitate)
+
     def _spawn(self) -> None:
         try:
             zombie = ZOMBIE_NAMES.index(self.v_zombie.get())
@@ -641,7 +782,7 @@ class LiveMemoryPanel(tk.Frame):
             connected = state.get("ready") == "1" and process_alive
             self.connect_label.configure(
                 text="已连接 · 关卡内" if connected and state.get("board") == "1" else ("已连接 · 主菜单" if connected else "未连接"),
-                fg=self.GREEN if connected else self.DANGER,
+                fg=ACCENT if connected else DANGER,
             )
             error = str(state.get("error", "") or "")
             message = str(state.get("message", "") or "")
@@ -650,15 +791,15 @@ class LiveMemoryPanel(tk.Frame):
             elif connected and message and message != "hook loaded":
                 self.status_var.set(message)
             elif connected and state.get("board") != "1":
-                self.status_var.set("已启用内存组件；请进入任意关卡，或等待资源加载完成。")
+                self.status_var.set("内存组件已就绪，进入任意关卡后即可使用。")
             elif connected:
                 self.status_var.set("已自动连接内存组件，可以开始修改阵容。")
             elif launched_alive:
-                self.status_var.set("已检测到游戏运行，正在等待内存钩子就绪并自动连接…")
+                self.status_var.set("游戏正在启动，等待内存钩子就绪后自动连接…")
             elif game_pids:
-                self.status_var.set("检测到游戏正在运行，但该实例启动时没有内存钩子，无法事后注入。请正常退出游戏，再用上方“启动游戏并启用”；连接状态之后会自动检测。")
+                self.status_var.set("检测到游戏正在运行，但未加载内存钩子。请正常退出游戏，再点击“启动游戏并启用”。")
             else:
-                self.status_var.set("未检测到游戏运行。点击上方“启动游戏并启用”，或先手动启动带钩子的游戏，本页会自动检测并连接。")
+                self.status_var.set("未检测到游戏运行。点击“启动游戏并启用”；带钩子的游戏启动后会自动连接。")
             self._sync_packets(str(state.get("packets", "") or ""))
         except Exception:
             pass
@@ -692,8 +833,8 @@ class LiveMemoryPanel(tk.Frame):
                     box.set(f"未知卡牌 #{seed}")
             else:
                 box.configure(state="disabled")
-                box.set("— 未进入关卡 —")
-            self._slot_labels[i].configure(fg=self.INK if i in entries else self.MUTED)
+                box.set("未进入关卡")
+            self._slot_labels[i].configure(fg=INK if i in entries else MUTED)
         self._last_packet_text = text
 
     def shutdown(self) -> None:

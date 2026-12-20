@@ -49,6 +49,7 @@ namespace PgvzEditorHook
     {
         private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         private const int MaxColumns = 9;
+        private const int MaxRows = 6;
         private const int SunTarget = 9990;
         private static readonly int[] LandRows = { 0, 1, 4, 5 };
         private static readonly Dictionary<string, FieldInfo> FieldCache = new Dictionary<string, FieldInfo>();
@@ -482,6 +483,16 @@ namespace PgvzEditorHook
                 else _message = "整行种植：已种下 " + created.Count + " 株";
                 return;
             }
+            if (action == "plant_column")
+            {
+                int column = Math.Max(0, Math.Min(MaxColumns - 1, Int(kv, "column", 0)));
+                int seed = Int(kv, "seed", 0);
+                int imitater = Int(kv, "imitater", -1);
+                var created = FillColumn(board, column, seed, imitater);
+                if (created.Count == 0) _message = "整列种植：这一列没有可种的位置";
+                else _message = "整列种植：已种下 " + created.Count + " 株";
+                return;
+            }
             if (action == "set_slot")
             {
                 int slot = Int(kv, "slot", -1);
@@ -514,6 +525,16 @@ namespace PgvzEditorHook
 
         private static List<object> FillRow(object board, int row, int seed, int imitater)
         {
+            return FillLine(board, row, seed, imitater, true);
+        }
+
+        private static List<object> FillColumn(object board, int column, int seed, int imitater)
+        {
+            return FillLine(board, column, seed, imitater, false);
+        }
+
+        private static List<object> FillLine(object board, int line, int seed, int imitater, bool horizontal)
+        {
             var created = new List<object>();
             try
             {
@@ -526,8 +547,11 @@ namespace PgvzEditorHook
                     return created;
                 }
                 if (imitater < 0) imitater = -1;
-                for (int col = 0; col < MaxColumns; col++)
+                int limit = horizontal ? MaxColumns : MaxRows;
+                for (int index = 0; index < limit; index++)
                 {
+                    int col = horizontal ? index : line;
+                    int row = horizontal ? line : index;
                     try
                     {
                         object finalSeed = Enum.ToObject(seedType, seed);
@@ -538,12 +562,17 @@ namespace PgvzEditorHook
                     }
                     catch (Exception ex)
                     {
-                        _error = "第 " + (col + 1) + " 列种植失败：" + OneLine((ex.InnerException ?? ex).Message);
+                        _error = horizontal
+                            ? "第 " + (col + 1) + " 列种植失败：" + OneLine((ex.InnerException ?? ex).Message)
+                            : "第 " + (row + 1) + " 行种植失败：" + OneLine((ex.InnerException ?? ex).Message);
                         Log(_error);
                     }
                 }
             }
-            catch (Exception ex) { _error = "整行种植失败：" + OneLine((ex.InnerException ?? ex).Message); }
+            catch (Exception ex)
+            {
+                _error = (horizontal ? "整行种植失败：" : "整列种植失败：") + OneLine((ex.InnerException ?? ex).Message);
+            }
             return created;
         }
 

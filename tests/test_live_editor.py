@@ -21,7 +21,7 @@ class LiveEditorTests(unittest.TestCase):
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_PUMPKIN], "南瓜壳")
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_IMITATER], "模仿者")
         self.assertEqual(set(live_editor.PATTERNS.values()), {"single", "uniform", "random"})
-        self.assertEqual(save_editor_gui.__version__, "0.0.2")
+        self.assertEqual(save_editor_gui.__version__, "0.0.3")
         self.assertEqual(save_editor_gui.APP_NAME, "Plant Girls vs Zombies Editor")
 
     def test_command_channel_roundtrip(self) -> None:
@@ -52,6 +52,27 @@ class LiveEditorTests(unittest.TestCase):
             state = controller.read_state()
             self.assertEqual(state["ready"], "1")
             self.assertEqual(state["packets"], "0:30:-1,1:53:0")
+
+    def test_column_plant_command_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            controller = live_editor.LiveMemoryController(ROOT, Path(temp))
+            controller.ipc_dir = Path(temp) / "ipc"
+            controller.send(
+                {"purple": False, "infinite_sun": False, "auto_ladder": False, "auto_row": False},
+                "plant_column",
+                column=8,
+                seed=live_editor.SEED_IMITATER,
+                imitater=1,
+            )
+            command = (controller.ipc_dir / "command.txt").read_text(encoding="ascii")
+            self.assertIn("action=plant_column", command)
+            self.assertIn("column=8", command)
+            self.assertIn("seed=53", command)
+            self.assertIn("imitater=1", command)
+            # The bundled hook source must dispatch the same action.
+            source = (ROOT / "hook" / "PgvzHook.cs").read_text(encoding="utf-8")
+            self.assertIn('action == "plant_column"', source)
+            self.assertIn("FillColumn(board, column, seed, imitater)", source)
 
     def test_hook_payload_is_shipped(self) -> None:
         for name in (

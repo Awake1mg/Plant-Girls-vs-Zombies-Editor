@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
+$root = $PSScriptRoot
 
 if (-not (Test-Path -LiteralPath "assets\pgvz-editor.ico")) {
     throw "Missing assets\pgvz-editor.ico"
@@ -22,14 +23,16 @@ $arguments = @(
     # writable working directory instead. The portable zip is the fallback.
     "--runtime-tmpdir", ".",
     "--name", "pgvz-editor",
-    "--icon", "assets\pgvz-editor.ico",
-    "--add-data", "assets;assets",
-    "--add-data", "hook;hook",
-    "--version-file", "version_info.txt",
-    "--distpath", "dist",
-    "--workpath", "build\pyinstaller",
-    "--specpath", "build",
-    "save_editor_gui.py"
+    "--icon", (Join-Path $root "assets\pgvz-editor.ico"),
+    # PyInstaller resolves relative --add-data paths from the spec folder
+    # (build\), so pass absolute source paths here.
+    "--add-data", "$root\assets;assets",
+    "--add-data", "$root\hook;hook",
+    "--version-file", (Join-Path $root "version_info.txt"),
+    "--distpath", (Join-Path $root "dist"),
+    "--workpath", (Join-Path $root "build\pyinstaller"),
+    "--specpath", (Join-Path $root "build"),
+    (Join-Path $root "save_editor_gui.py")
 )
 
 if ($PyInstallerArgs) {
