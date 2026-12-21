@@ -60,6 +60,8 @@ $classesJar = Join-Path $build "dex\classes.jar"
 $dexDir = Join-Path $build "dex"
 $sources = @(
     (Join-Path $build "gen\com\awake1mg\pgvz\R.java"),
+    (Join-Path $src "java\com\awake1mg\pgvz\LiveBridge.java"),
+    (Join-Path $src "java\com\awake1mg\pgvz\FloatingModService.java"),
     (Join-Path $src "java\com\awake1mg\pgvz\SaveFormat.java"),
     (Join-Path $src "java\com\awake1mg\pgvz\MainActivity.java")
 )
