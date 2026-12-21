@@ -1076,7 +1076,11 @@ public class MainActivity extends Activity {
             liveConnectionView.setTextColor(DANGER);
             if (liveToggleSwitches != null) for (Switch sw : liveToggleSwitches) if (sw != null) sw.setChecked(false);
             for (int i = 0; i < 10; i++) liveShowUnavailableSlot(i);
-            if (!"off".equals(lastLiveConnectionKey)) liveSetStatus("请先启动 Android 游戏并进入任意关卡；本页会自动检测运行中的游戏。", MUTED);
+            if (!"off".equals(lastLiveConnectionKey)) {
+                boolean installed = false;
+                try { installed = getPackageManager().getPackageInfo(LiveBridge.GAME_PACKAGE, 0) != null; } catch (Exception ignored) { }
+                liveSetStatus(installed ? "已检测到游戏已安装，但实时服务未连接。请点“启动游戏”，并进入任意关卡。" : "未检测到已安装的 Android 游戏，也无法连接实时服务。", installed ? WARN : DANGER);
+            }
             lastLiveConnectionKey = "off";
             liveSyncing = false;
             return;
@@ -1106,7 +1110,7 @@ public class MainActivity extends Activity {
         String key = inGame ? "game" : (snap.board ? "intro" : "wait");
         if (!key.equals(lastLiveConnectionKey)) {
             lastLiveConnectionKey = key;
-            if (inGame) liveSetStatus("已自动连接主线程组件，可以开始修改阵容。", MUTED);
+            if (inGame) liveSetStatus("已检测到已安装的 Android 游戏，并自动连接主线程组件，可以开始修改阵容。", MUTED);
             else if (snap.board) liveSetStatus("已检测到游戏对局，等待进入战斗…", MUTED);
             else liveSetStatus("已检测到游戏，请启动并进入任意关卡。", MUTED);
         }
@@ -1183,15 +1187,17 @@ public class MainActivity extends Activity {
     }
 
     private void liveLaunchGame() {
-        Intent launch = getPackageManager().getLaunchIntentForPackage("net.pvz.pgvz.zbcteam");
-        if (launch == null) {
-            liveSetStatus("未找到已安装的 Android 游戏。", DANGER);
-            return;
-        }
         try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(LiveBridge.GAME_PACKAGE);
+            if (launch == null) {
+                launch = new Intent();
+                launch.setClassName(LiveBridge.GAME_PACKAGE, LiveBridge.GAME_ACTIVITY);
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             startActivity(launch);
-        } catch (ActivityNotFoundException ex) {
-            liveSetStatus("未找到可启动的游戏 Activity。", DANGER);
+            liveSetStatus("正在启动已安装的 Android 游戏…进入关卡后会自动连接实时服务。", ACCENT_DARK);
+        } catch (Exception ex) {
+            liveSetStatus("已检测到游戏但无法启动：" + ex.getClass().getSimpleName() + "。请确认游戏已安装且未被禁用。", DANGER);
         }
     }
 

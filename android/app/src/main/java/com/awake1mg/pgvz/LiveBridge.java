@@ -30,6 +30,8 @@ import java.util.Locale;
  */
 final class LiveBridge {
     static final int PORT = 8080;
+    static final String GAME_PACKAGE = "net.pvz.pgvz.zbcteam";
+    static final String GAME_ACTIVITY = "crc647b82bd403ffb43a4.PvZActivity";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static volatile String bootScript = "";
 
