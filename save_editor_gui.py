@@ -282,7 +282,7 @@ class SaveEditorApp(tk.Tk):
         nav = tk.Frame(sidebar, bg=SIDEBAR)
         nav.pack(fill="x", padx=14, pady=(6, 0))
         for key, title in (
-            ("live", "阵容与内存"),
+            ("live", "阵容编辑器"),
             ("resources", "资源与进度"),
             ("unlocks", "解锁与模式"),
             ("save", "保存方式"),

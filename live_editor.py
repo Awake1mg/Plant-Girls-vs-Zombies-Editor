@@ -427,7 +427,7 @@ class LiveMemoryController:
 
 
 class LiveMemoryPanel(tk.Frame):
-    """The 阵容与内存 page."""
+    """The 阵容编辑器 page."""
 
     def __init__(self, parent: tk.Misc, resource_dir: Path, app_dir: Path) -> None:
         super().__init__(parent, bg=CARD, padx=28, pady=18)
@@ -452,7 +452,7 @@ class LiveMemoryPanel(tk.Frame):
 
     def _build(self) -> None:
         tk.Label(
-            self, text="阵容与内存", bg=CARD, fg=INK, font=FONT_PAGE,
+            self, text="阵容编辑器", bg=CARD, fg=INK, font=FONT_PAGE,
             anchor="w",
         ).pack(anchor="w")
         tk.Label(

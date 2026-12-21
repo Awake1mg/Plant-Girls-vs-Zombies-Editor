@@ -166,7 +166,7 @@ public class FloatingModService extends Service {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text("悬浮修改 · 实验", 15.5f, ACCENT_DARK, true);
+        TextView title = text("悬浮修改", 15.5f, ACCENT_DARK, true);
         head.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView close = text("收起", 12.5f, MUTED, true);
         close.setPadding(dp(8), dp(2), 0, dp(2));

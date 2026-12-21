@@ -32,6 +32,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.ArrayAdapter;
+import android.widget.AdapterView;
+import android.widget.CompoundButton;
 import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -105,7 +107,7 @@ public class MainActivity extends Activity {
     private static final String PREFS = "pgvz_editor_android";
     private static final String PREF_URI = "last_uri";
 
-    private static final String[] PAGE_TITLES = {"资源与进度", "解锁与模式", "保存与导出", "实时注入"};
+    private static final String[] PAGE_TITLES = {"阵容编辑器", "资源与进度", "解锁与模式", "保存方式"};
 
     private static final Map<String, String> NUMERIC_LABELS = new LinkedHashMap<String, String>();
     static {
@@ -155,16 +157,6 @@ public class MainActivity extends Activity {
     private TextView btnOpen;
     private TextView btnExport;
     private TextView btnOverwrite;
-    private TextView liveConnectionView;
-    private TextView liveStateView;
-    private TextView liveLineupView;
-    private TextView liveResultView;
-    private TextView btnLiveSun;
-    private TextView btnLiveSlot;
-    private TextView btnOverlay;
-    private Spinner liveSlotSpinner;
-    private Spinner livePlantSpinner;
-    private boolean liveBusy = false;
     private boolean livePolling = false;
     private boolean livePollerStarted = false;
     private boolean resumed = false;
@@ -177,6 +169,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         density = getResources().getDisplayMetrics().density;
+        LiveBridge.init(this);
         Window window = getWindow();
         window.setStatusBarColor(SIDEBAR);
         window.setNavigationBarColor(BG);
@@ -195,7 +188,7 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (btnOverlay != null) {
-            btnOverlay.setText(FloatingModService.running ? "关闭悬浮修改窗" : "开启悬浮修改窗");
+            btnOverlay.setText(FloatingModService.running ? "关闭悬浮窗" : "开启悬浮窗");
         }
     }
 
@@ -330,10 +323,11 @@ public class MainActivity extends Activity {
         LinearLayout brandText = new LinearLayout(this);
         brandText.setOrientation(LinearLayout.VERTICAL);
         brandText.setPadding(dp(10), 0, 0, 0);
+        brandText.setLayoutParams(new LinearLayout.LayoutParams(dp(136), ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView brandTitle = label("植物娘大战僵尸", 14.5f, WHITE, true);
         brandTitle.setSingleLine(true);
         brandText.addView(brandTitle);
-        brandText.addView(label("存档修改器 · Android", 11, SIDEBAR_MUTED, false), lp(-2, -2, 0, 2, 0, 0));
+        brandText.addView(label("存档修改器", 11, SIDEBAR_MUTED, false), lp(-2, -2, 0, 2, 0, 0));
         brand.addView(brandText);
         brand.setLayoutParams(lp(-1, -2, 0, 0, 0, 22));
         side.addView(brand);
@@ -357,7 +351,7 @@ public class MainActivity extends Activity {
         View spacer = new View(this);
         side.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
         side.addView(label("PGVZ Editor", 12.5f, 0xFFDCEFE5, true));
-        side.addView(label("v0.0.3 · 离线编辑 / 实时注入", 11, SIDEBAR_MUTED, false), lp(-2, -2, 0, 3, 0, 0));
+        side.addView(label("v0.0.3 · 仅在本机运行", 11, SIDEBAR_MUTED, false), lp(-2, -2, 0, 3, 0, 0));
         return side;
     }
 
@@ -454,7 +448,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------
     private void buildPages() {
         pages = new View[]{
-            buildResourcesPage(), buildUnlocksPage(), buildSavePage(), buildLivePage(),
+            buildLivePage(), buildResourcesPage(), buildUnlocksPage(), buildSavePage(),
         };
         emptyState = buildEmptyState();
         pageHost.addView(emptyState, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -472,7 +466,7 @@ public class MainActivity extends Activity {
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setBackgroundColor(TRANSPARENT);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(24), dp(18), dp(24), dp(20));
+        body.setPadding(dp(24), dp(10), dp(24), dp(10));
         scroll.addView(body, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return scroll;
     }
@@ -496,7 +490,7 @@ public class MainActivity extends Activity {
         wrap.addView(badge, new LinearLayout.LayoutParams(dp(72), dp(72)));
         TextView title = label("打开一份玩家存档", 22, INK, true);
         wrap.addView(title, lp(-2, -2, 0, 16, 0, 0));
-        TextView desc = label("先选择从游戏存档目录取出的 userN.dat 做离线编辑。\n运行游戏后，也可到左侧“实时注入”实验页修改当前对局内存。", 14, MUTED, false);
+        TextView desc = label("先选择从游戏存档目录取出的 userN.dat 做离线编辑。\n运行游戏后，也可到左侧“阵容编辑器”修改当前对局内存。", 14, MUTED, false);
         desc.setGravity(Gravity.CENTER);
         desc.setLineSpacing(0, 1.25f);
         wrap.addView(desc, lp(-2, -2, 0, 8, 0, 0));
@@ -712,7 +706,7 @@ public class MainActivity extends Activity {
 
     private View buildSavePage() {
         LinearLayout body = new LinearLayout(this);
-        addHeading(body, "保存与导出", "这里只处理离线存档文件；实时内存修改在左侧“实时注入”页，仅影响本次对局。");
+        addHeading(body, "保存方式", "这里只处理离线存档文件；实时内存修改在左侧“阵容编辑器”页，仅影响本次对局。");
 
         LinearLayout exportCard = new LinearLayout(this);
         exportCard.setOrientation(LinearLayout.VERTICAL);
@@ -743,101 +737,300 @@ public class MainActivity extends Activity {
         fileCard.addView(fileInfoView, lp(-1, -2, 0, 4, 0, 0));
         body.addView(fileCard, lp(-1, -2, 0, 9, 0, 0));
 
-        TextView footnote = label("Android 的“实时注入”为实验功能，目前支持阳光数值与当前关卡种子包替换，不写入存档文件；更多实时开关仍由 Windows 版提供。", 12, FAINT, false);
+        TextView footnote = label("实时修改在“阵容编辑器”页完成，只作用于当前运行中的游戏；离线草稿与实时内存互不写入对方的文件。", 12, FAINT, false);
         footnote.setLineSpacing(0, 1.1f);
         body.addView(footnote, lp(-1, -2, 0, 9, 0, 0));
         return newScrollPage(body);
     }
 
     // ------------------------------------------------------------------
-    // Experimental live injection through the game's built-in Python bridge
+    // 阵容编辑器：Windows 版的 Android 移植（实时内存功能）
     // ------------------------------------------------------------------
+    private TextView liveResultView;
+    private TextView liveConnectionView;
+    private TextView btnOverlay;
+    private Switch[] liveToggleSwitches;
+    private Spinner[] liveSlotSpinners;
+    private ArrayAdapter<String>[] liveSlotAdapters;
+    private ArrayAdapter<String>[] liveUnavailableAdapters;
+    private int[] liveDisplayedSeed;
+    private Spinner liveImitaterTargetSpinner;
+    private Spinner liveBatchPlantSpinner;
+    private Spinner liveBatchRowSpinner;
+    private Spinner liveBatchColSpinner;
+    private Spinner liveZombieSpinner;
+    private Spinner livePatternSpinner;
+    private Spinner liveZombieRowSpinner;
+    private Spinner liveZombieCountSpinner;
+    private int liveActionCount = 0;
+    private String lastLiveConnectionKey = "";
+    private int liveTargetSeed = 0;
+    private boolean liveSyncing = false;
+
+    private interface LiveWork { LiveBridge.Result run(); }
+
+    private Spinner liveSpinner(String[] items, int selected, int widthDp, int heightDp, float textSp) {
+        Spinner spinner = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        spinner.setSelection(selected, false);
+        spinner.setBackground(rounded(WHITE, 7, 1, BORDER_STRONG));
+        spinner.setPadding(dp(5), 0, dp(3), 0);
+        spinner.setLayoutParams(new LinearLayout.LayoutParams(widthDp < 0 ? ViewGroup.LayoutParams.WRAP_CONTENT : dp(widthDp), dp(heightDp)));
+        if (spinner.getChildAt(0) instanceof TextView) {
+            ((TextView) spinner.getChildAt(0)).setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
+            ((TextView) spinner.getChildAt(0)).setTextColor(INK);
+            ((TextView) spinner.getChildAt(0)).setSingleLine(true);
+        }
+        return spinner;
+    }
+
+    private String[] withArrow(String[] names) {
+        String[] out = new String[names.length];
+        for (int i = 0; i < names.length; i++) out[i] = names[i] + "  ▾";
+        return out;
+    }
+
+    private String[] rangeLabels(int from, int to) {
+        String[] out = new String[to - from + 1];
+        for (int i = from; i <= to; i++) out[i - from] = String.valueOf(i);
+        return out;
+    }
+
+    private void liveSetStatus(String text, int color) {
+        if (liveResultView == null) return;
+        liveResultView.setText(text);
+        liveResultView.setTextColor(color);
+    }
+
     private View buildLivePage() {
+        liveSyncing = true;
         LinearLayout body = new LinearLayout(this);
-        addHeading(body, "实时注入（实验）", "通过游戏内置的本机调试通道直接修改运行中的对象；仅本次对局内存生效，不写入存档文件。");
+        body.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout stateCard = softCard();
-        stateCard.setPadding(dp(18), dp(11), dp(18), dp(12));
-        liveConnectionView = label("连接状态：检测中…", 15.5f, MUTED, true);
-        stateCard.addView(liveConnectionView);
-        liveStateView = label("正在检测游戏进程中的调试服务…", 13, MUTED, false);
-        liveStateView.setLineSpacing(0, 1.1f);
-        stateCard.addView(liveStateView, lp(-1, -2, 0, 5, 0, 0));
-        body.addView(stateCard, lp(-1, -2, 0, 0, 0, 9));
+        body.addView(label("阵容编辑器", 22.5f, INK, true));
+        TextView sub = label("连接游戏后可实时修改当前关卡；不会直接改写磁盘上的存档。", 12.5f, MUTED, false);
+        body.addView(sub, lp(-1, -2, 0, 2, 0, 6));
 
-        LinearLayout sunCard = softCard();
-        sunCard.setPadding(dp(18), dp(11), dp(18), dp(12));
-        sunCard.addView(label("内存注入 · 无限阳光", 15.5f, INK, true));
-        TextView sunDesc = label("直接改写当前对局 Board 对象的阳光字段为 9990，游戏下一帧立即显示新数值。", 12.5f, MUTED, false);
-        sunDesc.setLineSpacing(0, 1.1f);
-        sunCard.addView(sunDesc, lp(-1, -2, 0, 3, 0, 7));
-        btnLiveSun = pill("写入无限阳光 9990", STYLE_PRIMARY, 40, 13.5f);
-        btnLiveSun.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { liveInjectSun(); }
+        // Windows 的“路径 / 选择游戏 / 启动游戏并启用 / 已连接”栏在 Android 上对应
+        // 固定的游戏包、启动游戏、悬浮窗和自动检测状态。
+        LinearLayout connection = new LinearLayout(this);
+        connection.setOrientation(LinearLayout.HORIZONTAL);
+        connection.setGravity(Gravity.CENTER_VERTICAL);
+        connection.setBackground(rounded(SURFACE_SOFT, 10, 1, BORDER));
+        connection.setPadding(dp(10), dp(5), dp(10), dp(5));
+        TextView pkg = label("Android 游戏 · net.pvz.pgvz.zbcteam", 12.5f, MUTED, false);
+        pkg.setGravity(Gravity.CENTER_VERTICAL);
+        pkg.setSingleLine(true);
+        pkg.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pkg.setPadding(dp(11), 0, dp(8), 0);
+        pkg.setBackground(rounded(WHITE, 7, 1, BORDER));
+        connection.addView(pkg, new LinearLayout.LayoutParams(0, dp(36), 1f));
+        TextView launch = pill("启动游戏", STYLE_PRIMARY, 36, 12.5f);
+        launch.setPadding(dp(13), 0, dp(13), 0);
+        launch.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { liveLaunchGame(); } });
+        LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)); launchLp.setMargins(dp(7), 0, 0, 0); connection.addView(launch, launchLp);
+        btnOverlay = pill(FloatingModService.running ? "关闭悬浮窗" : "开启悬浮窗", STYLE_SECONDARY, 36, 12.5f);
+        btnOverlay.setPadding(dp(12), 0, dp(12), 0);
+        btnOverlay.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { toggleFloatingOverlay(); } });
+        LinearLayout.LayoutParams overlayLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)); overlayLp.setMargins(dp(6), 0, 0, 0); connection.addView(btnOverlay, overlayLp);
+        liveConnectionView = label("自动检测中…", 12.5f, ACCENT, true);
+        liveConnectionView.setSingleLine(true);
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); statusLp.setMargins(dp(10), 0, dp(3), 0); connection.addView(liveConnectionView, statusLp);
+        body.addView(connection, lp(-1, dp(45), 0, 0, 0, 4));
+
+        // 2×2 switch cards，与 Windows 版四个开关同标题、同说明。
+        final String[][] features = {
+            {"紫卡免前置", "升级卡同样生效，并免除阳光消耗与冷却"},
+            {"无限阳光", "阳光数量持续锁定为 9990"},
+            {"南瓜壳自动加梯", "陆路行上新出现的南瓜壳自动带上梯子"},
+            {"整行复制模式", "手动种下 1 株后，自动补齐同一行"},
+        };
+        liveToggleSwitches = new Switch[4];
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 2; c++) {
+                final int index = r * 2 + c;
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setBackground(rounded(WHITE, 9, 1, BORDER));
+                card.setPadding(dp(12), dp(4), dp(8), dp(4));
+                LinearLayout texts = new LinearLayout(this);
+                texts.setOrientation(LinearLayout.VERTICAL);
+                texts.addView(label(features[index][0], 14.5f, INK, true));
+                TextView caption = label(features[index][1], 11.3f, MUTED, false);
+                caption.setSingleLine(true);
+                caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                texts.addView(caption, lp(-1, -2, 0, 1, 0, 0));
+                card.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                Switch sw = new Switch(this);
+                sw.setShowText(false);
+                sw.setText("");
+                sw.setPadding(0, 0, 0, 0);
+                sw.setMinimumWidth(dp(48));
+                sw.setChecked(false);
+                sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) { if (!liveSyncing) liveSendToggles(); }
+                });
+                liveToggleSwitches[index] = sw;
+                card.addView(sw, new LinearLayout.LayoutParams(dp(52), dp(40)));
+                LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(0, dp(54), 1f);
+                cardLp.setMargins(c == 0 ? 0 : dp(4), 0, c == 0 ? dp(4) : 0, 0);
+                row.addView(card, cardLp);
+            }
+            body.addView(row, lp(-1, dp(54), 0, r == 0 ? 0 : 3, 0, 0));
+        }
+
+        // 卡槽阵容 header：标题、说明、模仿者目标、保存按钮。
+        LinearLayout lineupHeader = new LinearLayout(this);
+        lineupHeader.setOrientation(LinearLayout.HORIZONTAL);
+        lineupHeader.setGravity(Gravity.CENTER_VERTICAL);
+        lineupHeader.addView(label("卡槽阵容", 15.5f, INK, true));
+        lineupHeader.addView(label("选择即修改当前对局", 11.5f, MUTED, false), lp(-2, -2, 7, 0, 0, 0));
+        View headerSpacer = new View(this);
+        lineupHeader.addView(headerSpacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
+        lineupHeader.addView(label("模仿者目标", 11.5f, MUTED, false), lp(-2, -2, 0, 0, 5, 0));
+        liveImitaterTargetSpinner = liveSpinner(withArrow(LiveBridge.PLANT_NAMES), 0, 126, 32, 12.2f);
+        liveImitaterTargetSpinner.setMinimumWidth(dp(126));
+        liveImitaterTargetSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { if (!liveSyncing) liveTargetSeed = position; }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
-        sunCard.addView(btnLiveSun, lp(-2, dp(40), 0, 0, 0, 0));
-        body.addView(sunCard, lp(-1, -2, 0, 0, 0, 9));
-
-        LinearLayout lineupCard = softCard();
-        lineupCard.setPadding(dp(18), dp(11), dp(18), dp(12));
-        lineupCard.addView(label("阵容修改 · 当前关卡卡槽", 15.5f, INK, true));
-        TextView lineupDesc = label("选择当前关卡已有的卡槽和植物，立即替换该种子包的植物类型；无需前置、阳光或冷却。", 12.5f, MUTED, false);
-        lineupDesc.setLineSpacing(0, 1.1f);
-        lineupCard.addView(lineupDesc, lp(-1, -2, 0, 3, 0, 6));
-        liveLineupView = label("当前实时卡槽：—", 13, ACCENT_DARK, true);
-        liveLineupView.setLineSpacing(0, 1.1f);
-        lineupCard.addView(liveLineupView, lp(-1, -2, 0, 0, 0, 7));
-
-        LinearLayout selectors = new LinearLayout(this);
-        selectors.setOrientation(LinearLayout.HORIZONTAL);
-        selectors.setGravity(Gravity.CENTER_VERTICAL);
-        selectors.addView(label("卡槽", 13.5f, INK, true));
-        liveSlotSpinner = new Spinner(this);
-        List<String> slots = new ArrayList<String>();
-        for (int i = 1; i <= 10; i++) slots.add("第 " + i + " 槽");
-        ArrayAdapter<String> slotAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, slots);
-        slotAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        liveSlotSpinner.setAdapter(slotAdapter);
-        liveSlotSpinner.setBackground(rounded(WHITE, 9, 1, BORDER_STRONG));
-        liveSlotSpinner.setPadding(dp(6), dp(2), dp(6), dp(2));
-        LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(dp(128), dp(44));
-        slotLp.setMargins(dp(8), 0, dp(16), 0);
-        selectors.addView(liveSlotSpinner, slotLp);
-        selectors.addView(label("植物", 13.5f, INK, true));
-        livePlantSpinner = new Spinner(this);
-        List<String> plants = new ArrayList<String>();
-        for (String name : LiveBridge.PLANT_NAMES) plants.add(name);
-        ArrayAdapter<String> plantAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, plants);
-        plantAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        livePlantSpinner.setAdapter(plantAdapter);
-        livePlantSpinner.setBackground(rounded(WHITE, 9, 1, BORDER_STRONG));
-        livePlantSpinner.setPadding(dp(6), dp(2), dp(6), dp(2));
-        LinearLayout.LayoutParams plantLp = new LinearLayout.LayoutParams(0, dp(44), 1f);
-        plantLp.setMargins(dp(8), 0, dp(12), 0);
-        selectors.addView(livePlantSpinner, plantLp);
-        btnLiveSlot = pill("写入所选卡槽", STYLE_SOFT, 40, 13.5f);
-        btnLiveSlot.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { liveReplacePacket(); }
+        lineupHeader.addView(liveImitaterTargetSpinner);
+        TextView saveLineup = pill("保存当前阵容到游戏存档", STYLE_SOFT, 34, 12.2f);
+        saveLineup.setPadding(dp(12), 0, dp(12), 0);
+        saveLineup.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                runLiveWork("正在备份玩家文件，并让游戏保存当前阵容…", new LiveWork() { @Override public LiveBridge.Result run() { return LiveBridge.saveLineup(); } });
+            }
         });
-        selectors.addView(btnLiveSlot, lp(-2, dp(40), 0, 0, 0, 0));
-        lineupCard.addView(selectors, lp(-1, -2, 0, 0, 0, 0));
-        body.addView(lineupCard, lp(-1, -2, 0, 0, 0, 9));
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)); saveLp.setMargins(dp(8), 0, 0, 0); lineupHeader.addView(saveLineup, saveLp);
+        body.addView(lineupHeader, lp(-1, dp(34), 0, 5, 0, 4));
 
-        liveResultView = label("操作结果会显示在这里。", 13, MUTED, true);
-        liveResultView.setLineSpacing(0, 1.12f);
-        liveResultView.setBackground(rounded(0xFFEDF5F0, 11, 1, ACCENT_BORDER));
-        liveResultView.setPadding(dp(14), dp(9), dp(14), dp(9));
-        body.addView(liveResultView, lp(-1, -2, 0, 0, 0, 9));
+        // 5 columns × 2 rows，选择即修改当前对局。
+        liveSlotSpinners = new Spinner[10];
+        liveSlotAdapters = new ArrayAdapter[10];
+        liveUnavailableAdapters = new ArrayAdapter[10];
+        liveDisplayedSeed = new int[10];
+        Arrays.fill(liveDisplayedSeed, -1);
+        final String[] plant_labels = withArrow(LiveBridge.PLANT_NAMES);
+        for (int r = 0; r < 2; r++) {
+            LinearLayout gridRow = new LinearLayout(this);
+            gridRow.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 5; c++) {
+                final int index = r * 5 + c;
+                LinearLayout slotCard = new LinearLayout(this);
+                slotCard.setOrientation(LinearLayout.VERTICAL);
+                slotCard.setBackground(rounded(SURFACE_SOFT, 8, 1, BORDER));
+                slotCard.setPadding(dp(9), dp(3), dp(9), dp(5));
+                slotCard.addView(label("卡槽 " + (index + 1), 10.2f, MUTED, false));
+                final Spinner spinner = new Spinner(this);
+                ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, plant_labels);
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                spinner.setAdapter(adapter);
+                spinner.setBackground(rounded(WHITE, 6, 1, BORDER_STRONG));
+                spinner.setPadding(dp(4), 0, dp(2), 0);
+                spinner.setEnabled(false);
+                spinner.setAlpha(0.55f);
+                spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                        if (liveSyncing || liveDisplayedSeed[index] < 0 || position == liveDisplayedSeed[index]) return;
+                        if (position < 0 || position >= LiveBridge.PLANT_NAMES.length) return;
+                        liveDisplayedSeed[index] = position;
+                        int imitate = position == 53 ? liveTargetSeed : -1;
+                        liveChangeSlot(index, position, imitate);
+                    }
+                    @Override public void onNothingSelected(AdapterView<?> parent) { }
+                });
+                liveSlotSpinners[index] = spinner;
+                liveSlotAdapters[index] = adapter;
+                slotCard.addView(spinner, lp(-1, dp(31), 0, 2, 0, 0));
+                LinearLayout.LayoutParams slotLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                slotLp.setMargins(c == 0 ? 0 : dp(2), 0, c == 4 ? 0 : dp(2), 0);
+                gridRow.addView(slotCard, slotLp);
+            }
+            body.addView(gridRow, lp(-1, -2, 0, r == 0 ? 0 : 3, 0, 0));
+        }
 
-        btnOverlay = pill("开启悬浮修改窗", STYLE_SECONDARY, 40, 13.5f);
-        btnOverlay.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleFloatingOverlay(); }
+        // Quick tools：批量种植 + 自定义出怪，与 Windows 同一行布局。
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        tools.setBackground(rounded(SURFACE_SOFT, 9, 1, BORDER));
+        tools.setPadding(dp(12), dp(5), dp(12), dp(5));
+
+        LinearLayout batchRow = new LinearLayout(this);
+        batchRow.setOrientation(LinearLayout.HORIZONTAL);
+        batchRow.setGravity(Gravity.CENTER_VERTICAL);
+        batchRow.addView(label("批量种植", 13.2f, INK, true));
+        liveBatchPlantSpinner = liveSpinner(plant_labels, 1, 128, 32, 12.5f);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(dp(128), dp(32)); p1.setMargins(dp(8), 0, 0, 0); batchRow.addView(liveBatchPlantSpinner, p1);
+        batchRow.addView(label("第", 12.5f, MUTED, false), lp(-2, -2, 8, 0, 3, 0));
+        liveBatchRowSpinner = liveSpinner(rangeLabels(1, 6), 0, 62, 32, 12.5f);
+        batchRow.addView(liveBatchRowSpinner);
+        batchRow.addView(label("行", 12.5f, MUTED, false), lp(-2, -2, 4, 0, 4, 0));
+        TextView fillRow = pill("种满整行", STYLE_SECONDARY, 32, 12.5f);
+        fillRow.setPadding(dp(12), 0, dp(12), 0);
+        fillRow.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { livePlantLine(true); } });
+        batchRow.addView(fillRow);
+        batchRow.addView(label("第", 12.5f, MUTED, false), lp(-2, -2, 10, 0, 3, 0));
+        liveBatchColSpinner = liveSpinner(rangeLabels(1, 9), 4, 62, 32, 12.5f);
+        batchRow.addView(liveBatchColSpinner);
+        batchRow.addView(label("列", 12.5f, MUTED, false), lp(-2, -2, 4, 0, 4, 0));
+        TextView fillCol = pill("种满整列", STYLE_SECONDARY, 32, 12.5f);
+        fillCol.setPadding(dp(12), 0, dp(12), 0);
+        fillCol.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { livePlantLine(false); } });
+        batchRow.addView(fillCol);
+        tools.addView(batchRow, lp(-1, -2, 0, 0, 0, 3));
+
+        LinearLayout spawnRow = new LinearLayout(this);
+        spawnRow.setOrientation(LinearLayout.HORIZONTAL);
+        spawnRow.setGravity(Gravity.CENTER_VERTICAL);
+        spawnRow.addView(label("自定义出怪", 13.2f, INK, true));
+        liveZombieSpinner = liveSpinner(withArrow(LiveBridge.ZOMBIE_NAMES), 0, 150, 32, 12.2f);
+        LinearLayout.LayoutParams z1 = new LinearLayout.LayoutParams(dp(150), dp(32)); z1.setMargins(dp(8), 0, 0, 0); spawnRow.addView(liveZombieSpinner, z1);
+        spawnRow.addView(label("分布", 12.2f, MUTED, false), lp(-2, -2, 7, 0, 3, 0));
+        livePatternSpinner = liveSpinner(new String[]{"指定单行", "各行均匀", "随机行"}, 0, 101, 32, 12.2f);
+        spawnRow.addView(livePatternSpinner);
+        spawnRow.addView(label("行", 12.2f, MUTED, false), lp(-2, -2, 6, 0, 3, 0));
+        liveZombieRowSpinner = liveSpinner(rangeLabels(1, 6), 0, 58, 32, 12.2f);
+        spawnRow.addView(liveZombieRowSpinner);
+        spawnRow.addView(label("数量", 12.2f, MUTED, false), lp(-2, -2, 6, 0, 3, 0));
+        liveZombieCountSpinner = liveSpinner(rangeLabels(1, 50), 5, 58, 32, 12.2f);
+        spawnRow.addView(liveZombieCountSpinner);
+        TextView spawn = pill("生成僵尸", STYLE_SECONDARY, 32, 12.5f);
+        spawn.setPadding(dp(10), 0, dp(10), 0);
+        spawn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { liveSpawnZombies(); } });
+        LinearLayout.LayoutParams spawnLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)); spawnLp.setMargins(dp(7), 0, 0, 0); spawnRow.addView(spawn, spawnLp);
+        TextView clear = pill("清除僵尸", STYLE_DANGER, 32, 12.5f);
+        clear.setPadding(dp(10), 0, dp(10), 0);
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { runLiveWork("正在清除场上全部僵尸…", new LiveWork() { @Override public LiveBridge.Result run() { return LiveBridge.clearZombies(); } }); }
         });
-        body.addView(btnOverlay, lp(-2, dp(40), 0, 0, 0, 9));
+        LinearLayout.LayoutParams clearLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)); clearLp.setMargins(dp(6), 0, 0, 0); spawnRow.addView(clear, clearLp);
+        tools.addView(spawnRow, lp(-1, -2, 0, 0, 0, 0));
+        body.addView(tools, lp(-1, -2, 0, 3, 0, 0));
 
-        TextView note = label("依赖 Android 游戏包自带的 IronPython 调试服务（127.0.0.1:8080/Py）：游戏未运行、该包不提供调试服务或服务被关闭时会显示未连接。本页不申请 root、不附加 ptrace，也不改动游戏安装包或存档。", 12, FAINT, false);
-        note.setLineSpacing(0, 1.1f);
-        body.addView(note, lp(-1, -2, 0, 0, 0, 0));
+        livePatternSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (liveZombieRowSpinner != null) {
+                    liveZombieRowSpinner.setEnabled(position == 0);
+                    liveZombieRowSpinner.setAlpha(position == 0 ? 1f : 0.45f);
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
+
+        liveResultView = label("正在自动检测运行中的游戏…", 12.5f, MUTED, false);
+        liveResultView.setLineSpacing(0, 1.08f);
+        liveResultView.setBackground(rounded(0xFFEDF5F0, 8, 0, 0));
+        liveResultView.setPadding(dp(12), dp(4), dp(12), dp(4));
+        liveResultView.setMinimumHeight(dp(26));
+        body.addView(liveResultView, lp(-1, -2, 0, 5, 0, 0));
+        lastLiveConnectionKey = "";
+        liveSyncing = false;
         return newScrollPage(body);
     }
 
@@ -846,29 +1039,29 @@ public class MainActivity extends Activity {
         livePollerStarted = true;
         liveHandler.postDelayed(new Runnable() {
             @Override public void run() {
-                if (resumed && currentPage == 3 && !liveBusy && !livePolling) {
-                    livePolling = true;
-                    new Thread(new Runnable() {
-                        @Override public void run() {
-                            final LiveBridge.Snapshot snap = LiveBridge.snapshot(1700);
-                            liveHandler.post(new Runnable() {
-                                @Override public void run() {
-                                    livePolling = false;
-                                    if (liveConnectionView != null) updateLiveUi(snap);
-                                }
-                            });
-                        }
-                    }, "pgvz-live-poll").start();
-                }
-                liveHandler.postDelayed(this, 1400);
+                if (resumed && currentPage == 0 && liveActionCount == 0 && !livePolling) liveRefreshNow();
+                liveHandler.postDelayed(this, 1100);
             }
-        }, 500);
+        }, 450);
+    }
+
+    private void liveRefreshNow() {
+        if (livePolling || liveHandler == null) return;
+        livePolling = true;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final LiveBridge.Snapshot snap = LiveBridge.snapshot(2600);
+                liveHandler.post(new Runnable() {
+                    @Override public void run() { livePolling = false; if (liveResultView != null) updateLiveUi(snap); }
+                });
+            }
+        }, "pgvz-live-status").start();
     }
 
     private String sceneName(String scene) {
-        if ("Playing".equals(scene)) return "对局中";
+        if ("Playing".equals(scene)) return "关卡内";
         if ("Menu".equals(scene)) return "主菜单";
-        if ("LevelIntro".equals(scene)) return "关卡开场";
+        if ("LevelIntro".equals(scene)) return "选卡/开场";
         if ("Loading".equals(scene)) return "加载中";
         if ("Award".equals(scene)) return "奖励页";
         if ("Challenge".equals(scene)) return "挑战页";
@@ -876,132 +1069,143 @@ public class MainActivity extends Activity {
     }
 
     private void updateLiveUi(LiveBridge.Snapshot snap) {
+        if (liveConnectionView == null) return;
+        liveSyncing = true;
         if (!snap.available) {
-            liveConnectionView.setText("连接状态：未连接");
+            liveConnectionView.setText("未连接");
             liveConnectionView.setTextColor(DANGER);
-            liveStateView.setText("请先启动 Android 游戏并进入任意关卡，本页会自动检测本机调试服务。\n" + snap.error);
-            liveLineupView.setText("当前实时卡槽：—");
+            if (liveToggleSwitches != null) for (Switch sw : liveToggleSwitches) if (sw != null) sw.setChecked(false);
+            for (int i = 0; i < 10; i++) liveShowUnavailableSlot(i);
+            if (!"off".equals(lastLiveConnectionKey)) liveSetStatus("请先启动 Android 游戏并进入任意关卡；本页会自动检测运行中的游戏。", MUTED);
+            lastLiveConnectionKey = "off";
+            liveSyncing = false;
             return;
         }
-        liveConnectionView.setText("连接状态：已连接 · " + sceneName(snap.scene));
-        liveConnectionView.setTextColor(ACCENT);
-        if (!snap.board) {
-            liveStateView.setText("金币 " + formatLong(snap.coins) + " · 游戏已在运行，但尚未进入关卡。\n请先进入任意关卡，再回来写入阳光或修改卡槽。");
-            liveLineupView.setText("当前实时卡槽：—");
-            return;
+        boolean hasPackets = false;
+        for (int i = 0; i < 10; i++) if (snap.packetSeed[i] >= 0) hasPackets = true;
+        boolean inGame = snap.board && hasPackets;
+        liveConnectionView.setText(inGame ? "已连接 · 关卡内" : "已连接 · " + sceneName(snap.scene));
+        liveConnectionView.setTextColor(inGame ? ACCENT : WARN);
+        for (int i = 0; i < 4; i++) {
+            Switch sw = liveToggleSwitches[i];
+            if (sw != null && sw.isChecked() != snap.flags[i]) sw.setChecked(snap.flags[i]);
         }
-        liveStateView.setText("当前对局：阳光 " + formatLong(snap.sun) + " · 植物 " + snap.plants + " · 僵尸 " + snap.zombies + " · 玩家金币 " + formatLong(snap.coins));
-        if (snap.packets.isEmpty()) {
-            liveLineupView.setText("当前实时卡槽：这个关卡没有可读取的固定种子银行。");
-        } else {
-            StringBuilder sb = new StringBuilder("当前实时卡槽：");
-            for (int i = 0; i < snap.packets.size(); i++) {
-                if (i > 0) sb.append("  ·  ");
-                sb.append(i + 1).append(" ").append(LiveBridge.plantName(snap.packets.get(i)));
+        for (int i = 0; i < 10; i++) {
+            int seed = snap.packetSeed[i];
+            Spinner spinner = liveSlotSpinners[i];
+            if (seed >= 0 && seed < LiveBridge.PLANT_NAMES.length) {
+                if (!Boolean.TRUE.equals(spinner.getTag())) { spinner.setAdapter(liveSlotAdapters[i]); spinner.setTag(Boolean.TRUE); }
+                if (liveDisplayedSeed[i] != seed) { liveSyncing = true; spinner.setSelection(seed, false); liveSyncing = true; liveDisplayedSeed[i] = seed; }
+                spinner.setEnabled(true);
+                spinner.setAlpha(1f);
+            } else {
+                liveShowUnavailableSlot(i);
             }
-            liveLineupView.setText(sb.toString());
+        }
+        liveSyncing = false;
+        String key = inGame ? "game" : (snap.board ? "intro" : "wait");
+        if (!key.equals(lastLiveConnectionKey)) {
+            lastLiveConnectionKey = key;
+            if (inGame) liveSetStatus("已自动连接主线程组件，可以开始修改阵容。", MUTED);
+            else if (snap.board) liveSetStatus("已检测到游戏对局，等待进入战斗…", MUTED);
+            else liveSetStatus("已检测到游戏，请启动并进入任意关卡。", MUTED);
         }
     }
 
-    private void setLiveBusy(boolean busy) {
-        liveBusy = busy;
-        btnLiveSun.setEnabled(!busy);
-        btnLiveSlot.setEnabled(!busy);
-        btnLiveSun.setAlpha(busy ? 0.55f : 1f);
-        btnLiveSlot.setAlpha(busy ? 0.55f : 1f);
+    private void liveShowUnavailableSlot(int i) {
+        Spinner spinner = liveSlotSpinners[i];
+        if (spinner == null) return;
+        if (!Boolean.FALSE.equals(spinner.getTag())) {
+            liveUnavailableAdapters[i] = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, new String[]{"未进入关卡"});
+            liveUnavailableAdapters[i].setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            spinner.setAdapter(liveUnavailableAdapters[i]);
+            spinner.setTag(Boolean.FALSE);
+        }
+        spinner.setEnabled(false);
+        spinner.setAlpha(0.55f);
+        liveDisplayedSeed[i] = -1;
     }
 
-    private String liveError(String raw) {
-        if (raw == null) return "未知错误";
-        if (raw.contains("NO_BOARD")) return "还没有进入关卡：当前没有可写的 Board 对象。请先在游戏中进入任意关卡。";
-        if (raw.contains("NO_BANK")) return "当前关卡没有可用的种子银行，不能修改卡槽。";
-        if (raw.contains("SLOT_EMPTY")) return "所选卡槽在当前关卡不存在或为空，请按上面列出的实时卡槽数量选择。";
-        return raw;
-    }
-
-    private void setLiveResult(String text, int color) {
-        liveResultView.setText(text);
-        liveResultView.setTextColor(color);
-    }
-
-    private void liveInjectSun() {
-        if (liveBusy) return;
-        setLiveBusy(true);
-        setLiveResult("正在向游戏进程写入阳光数值…", WARN);
+    private void runLiveWork(final String pending, final LiveWork work) {
+        liveActionCount++;
+        liveSetStatus(pending, WARN);
         new Thread(new Runnable() {
             @Override public void run() {
-                final LiveBridge.Result result = LiveBridge.injectSun(9990);
+                final LiveBridge.Result result = work.run();
+                if (liveHandler == null) return;
                 liveHandler.post(new Runnable() {
                     @Override public void run() {
-                        setLiveBusy(false);
-                        if (result.ok) {
-                            setLiveResult("✓ 内存注入成功：当前对局阳光已写为 " + result.text + "（仅本次对局，未写入存档）。", ACCENT_DARK);
-                            liveStateView.setText("写入成功，切回游戏即可看到阳光数值已更新。");
-                        } else {
-                            setLiveResult("注入失败：" + liveError(result.text), DANGER);
-                        }
-                        livePolling = true;
-                        new Thread(new Runnable() {
-                            @Override public void run() {
-                                final LiveBridge.Snapshot snap = LiveBridge.snapshot(1700);
-                                liveHandler.post(new Runnable() {
-                                    @Override public void run() { livePolling = false; updateLiveUi(snap); }
-                                });
-                            }
-                        }, "pgvz-live-refresh").start();
+                        liveActionCount = Math.max(0, liveActionCount - 1);
+                        if (result.ok) liveSetStatus(result.text, ACCENT_DARK);
+                        else liveSetStatus("操作失败：" + result.text, DANGER);
+                        liveRefreshNow();
                     }
                 });
             }
-        }, "pgvz-live-sun").start();
+        }, "pgvz-live-action").start();
     }
 
-    private void liveReplacePacket() {
-        if (liveBusy) return;
-        final int slot = liveSlotSpinner.getSelectedItemPosition();
-        final int seed = livePlantSpinner.getSelectedItemPosition();
-        if (slot < 0 || seed < 0) return;
-        setLiveBusy(true);
-        setLiveResult("正在写入第 " + (slot + 1) + " 槽 → " + LiveBridge.PLANT_NAMES[seed] + " …", WARN);
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final LiveBridge.Result result = LiveBridge.setSeedPacket(slot, seed);
-                liveHandler.post(new Runnable() {
-                    @Override public void run() {
-                        setLiveBusy(false);
-                        if (result.ok) {
-                            setLiveResult("✓ 阵容修改成功：第 " + (slot + 1) + " 槽已写为 " + LiveBridge.PLANT_NAMES[seed] + "。切回游戏即可看到卡槽图标变化。", ACCENT_DARK);
-                        } else {
-                            setLiveResult("写入失败：" + liveError(result.text), DANGER);
-                        }
-                        livePolling = true;
-                        new Thread(new Runnable() {
-                            @Override public void run() {
-                                final LiveBridge.Snapshot snap = LiveBridge.snapshot(1700);
-                                liveHandler.post(new Runnable() {
-                                    @Override public void run() { livePolling = false; updateLiveUi(snap); }
-                                });
-                            }
-                        }, "pgvz-live-refresh").start();
-                    }
-                });
-            }
-        }, "pgvz-live-seed").start();
+    private void liveSendToggles() {
+        if (liveSyncing || liveToggleSwitches == null) return;
+        final boolean p = liveToggleSwitches[0].isChecked(), sun = liveToggleSwitches[1].isChecked();
+        final boolean ladder = liveToggleSwitches[2].isChecked(), row = liveToggleSwitches[3].isChecked();
+        runLiveWork("正在同步实时开关…", new LiveWork() {
+            @Override public LiveBridge.Result run() { return LiveBridge.setToggles(p, sun, ladder, row); }
+        });
+    }
+
+    private void liveChangeSlot(final int slot, final int seed, final int imitate) {
+        runLiveWork("正在修改卡槽 " + (slot + 1) + " …", new LiveWork() {
+            @Override public LiveBridge.Result run() { return LiveBridge.setSeedSlot(slot, seed, imitate); }
+        });
+    }
+
+    private void livePlantLine(final boolean row) {
+        final int seed = liveBatchPlantSpinner.getSelectedItemPosition();
+        final int imitater = seed == 53 ? liveTargetSeed : -1;
+        final int line = row ? liveBatchRowSpinner.getSelectedItemPosition() : liveBatchColSpinner.getSelectedItemPosition();
+        final int index = Math.max(0, line);
+        runLiveWork(row ? "正在种满整行…" : "正在种满整列…", new LiveWork() {
+            @Override public LiveBridge.Result run() { return row ? LiveBridge.plantRow(index, seed, imitater) : LiveBridge.plantColumn(index, seed, imitater); }
+        });
+    }
+
+    private void liveSpawnZombies() {
+        final int zombie = liveZombieSpinner.getSelectedItemPosition();
+        final int pattern = livePatternSpinner.getSelectedItemPosition();
+        final String[] ids = {"single", "uniform", "random"};
+        final String patternId = pattern >= 0 && pattern < ids.length ? ids[pattern] : "single";
+        final int row = liveZombieRowSpinner.getSelectedItemPosition();
+        final int count = liveZombieCountSpinner.getSelectedItemPosition() + 1;
+        runLiveWork("正在生成自定义僵尸…", new LiveWork() {
+            @Override public LiveBridge.Result run() { return LiveBridge.spawnZombies(zombie, count, patternId, row); }
+        });
+    }
+
+    private void liveLaunchGame() {
+        Intent launch = getPackageManager().getLaunchIntentForPackage("net.pvz.pgvz.zbcteam");
+        if (launch == null) {
+            liveSetStatus("未找到已安装的 Android 游戏。", DANGER);
+            return;
+        }
+        try {
+            startActivity(launch);
+        } catch (ActivityNotFoundException ex) {
+            liveSetStatus("未找到可启动的游戏 Activity。", DANGER);
+        }
     }
 
     private void toggleFloatingOverlay() {
         if (FloatingModService.running) {
             stopService(new Intent(this, FloatingModService.class));
-            btnOverlay.setText("开启悬浮修改窗");
-            setLiveResult("悬浮修改窗已关闭。", MUTED);
+            btnOverlay.setText("开启悬浮窗");
+            liveSetStatus("悬浮修改窗已关闭。", MUTED);
             return;
         }
         if (!Settings.canDrawOverlays(this)) {
             Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
-            try {
-                startActivityForResult(intent, REQ_OVERLAY);
-            } catch (ActivityNotFoundException ex) {
-                setLiveResult("系统没有可用的悬浮窗授权页面。", DANGER);
-            }
+            try { startActivityForResult(intent, REQ_OVERLAY); }
+            catch (ActivityNotFoundException ex) { liveSetStatus("系统没有可用的悬浮窗授权页面。", DANGER); }
             return;
         }
         startFloatingService();
@@ -1010,8 +1214,8 @@ public class MainActivity extends Activity {
     private void startFloatingService() {
         Intent service = new Intent(this, FloatingModService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
-        btnOverlay.setText("关闭悬浮修改窗");
-        setLiveResult("✓ 已请求开启悬浮修改窗。切到游戏后，拖动“修”悬浮球即可展开便携面板：自动检测运行、写入无限阳光、切换目标植物并一键改写全部实时卡槽。", ACCENT_DARK);
+        btnOverlay.setText("关闭悬浮窗");
+        liveSetStatus("已开启悬浮窗：可拖动“修”悬浮球，在游戏上方快捷修改。", ACCENT_DARK);
     }
 
     // ------------------------------------------------------------------
@@ -1023,9 +1227,9 @@ public class MainActivity extends Activity {
             for (int i = 0; i < navItems.length; i++) styleNavItem(navItems[i], i == index);
         }
         if (pages == null) return;
-        boolean live = index == 3;
+        boolean live = index == 0;
         for (int i = 0; i < pages.length; i++) {
-            pages[i].setVisibility((parsed != null || i == 3) && i == index ? View.VISIBLE : View.GONE);
+            pages[i].setVisibility((parsed != null || i == 0) && i == index ? View.VISIBLE : View.GONE);
         }
         if (emptyState != null) emptyState.setVisibility(parsed == null && !live ? View.VISIBLE : View.GONE);
     }
@@ -1584,7 +1788,7 @@ public class MainActivity extends Activity {
         }
         if (requestCode == REQ_OVERLAY) {
             if (Settings.canDrawOverlays(this)) startFloatingService();
-            else setLiveResult("未授予“显示在其他应用上层”权限，悬浮修改窗无法开启。", DANGER);
+            else liveSetStatus("未授予“显示在其他应用上层”权限，悬浮修改窗无法开启。", DANGER);
             return;
         }
         if (requestCode == REQ_OPEN) {

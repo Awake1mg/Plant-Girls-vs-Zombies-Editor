@@ -37,7 +37,7 @@ $arguments = @(
 
 if ($PyInstallerArgs) {
     $extra = $PyInstallerArgs -split "\s+" | Where-Object { $_ }
-    & $Python @($extra + $arguments)
+    & $Python @($arguments + $extra)
 } else {
     & $Python @arguments
 }
