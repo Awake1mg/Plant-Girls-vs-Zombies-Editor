@@ -9,7 +9,7 @@
 - APK 签名：v2=true, v3=true；证书 CN=Awake1mg, OU=pgvz-editor, O=Awake1mg, C=CN
 - 签名证书 SHA-256: 46:1D:15:79:F9:8C:CB:92:46:1E:79:3C:06:20:D6:5E:7C:D5:71:C1:91:0B:AC:41:24:40:74:76:48:24:B5:FB
 - APK 大小：82,410 字节
-- APK SHA-256：236e95476bb7ea11eabd9f0965cb7cde14b4c8bbba147d6b00ca8f6bba9bafaac
+- APK SHA-256：236e95476bb7ea11eabd9f0965cb7cde14b4c8bbba147d6b00ca8f6bba9bfaac
 
 主机端解析器测试（android/tests/SaveFormatSelfTest.java，49 项断言全部通过）
 - 合成的旧版/新版玩家存档均可完整解析并回读最终校验 777。
