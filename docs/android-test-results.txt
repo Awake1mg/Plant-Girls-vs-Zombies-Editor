@@ -1,0 +1,40 @@
+植物娘大战僵尸存档修改器 · Android 离线版 0.0.3 — 验证记录
+日期：2026-12-21（Asia/Hong_Kong）
+
+构建
+- APK: android/dist/pgvz-editor-android-0.0.3.apk
+- applicationId: com.awake1mg.pgvz / versionName 0.0.3 / versionCode 3
+- minSdk 24 / targetSdk 35 / compileSdk 35
+- 纯 Java + Android 系统框架，无 Gradle/AndroidX/第三方运行时依赖
+- APK 签名：v2=true, v3=true；证书 CN=Awake1mg, OU=pgvz-editor, O=Awake1mg, C=CN
+- 签名证书 SHA-256: 46:1D:15:79:F9:8C:CB:92:46:1E:79:3C:06:20:D6:5E:7C:D5:71:C1:91:0B:AC:41:24:40:74:76:48:24:B5:FB
+- APK 大小：82,410 字节
+- APK SHA-256：236e95476bb7ea11eabd9f0965cb7cde14b4c8bbba147d6b00ca8f6bba9bafaac
+
+主机端解析器测试（android/tests/SaveFormatSelfTest.java，49 项断言全部通过）
+- 合成的旧版/新版玩家存档均可完整解析并回读最终校验 777。
+- 无修改调用 applyChanges 时字节保持不变。
+- 同时修改名称、金币、关卡、通关次数、击杀数、消费、解锁计数、布尔开关与图鉴，
+  输出与桌面版 Python save_format.py 的期望结果逐字节一致（6327 / 7286 字节）。
+- 长名字、空名字、数值越界、解锁数大于上限、只读字段、损坏文件、截断文件、错误校验均被拒绝。
+- 改名导致后续字段偏移变化后，同一次调用中的其他字段修改仍正确生效。
+
+Android 实机
+- 设备：Xiaomi Pad 5 Pro（Xiaomi M2105K81AC），Android 13 / API 33，360 dpi。
+- 通过 adb 安装签名 APK 成功；dumpsys package 显示 versionName=0.0.3 / versionCode=3。
+- 冷启动强制横屏（2560×1600），无 FATAL EXCEPTION / AndroidRuntime 崩溃；重新安装后启动、从文件选择器返回仍为横屏。
+- 系统文件选择器分别载入仓库生成的合成新版与旧版 userN.dat，均显示“格式校验通过”。
+
+实机编辑、导出与覆盖（全部为合成存档）
+- 编辑前摘要：金币 100，格式校验通过，状态“当前没有修改”。
+- 实机将金币改为 654321：底部实时显示“有 1 项修改尚未保存 · 原文件未改动”。
+- 点击“导出修改副本…”，系统另存为 user1-修改副本.dat；应用回读成功后弹出“副本已导出”。
+  主机拉取后重新解析：金币 654321、校验 777；与 Python 期望字节完全一致，设备原文件哈希不变。
+- 实机将金币改为 777777 并点击“备份并覆盖原档…”：确认框列出“金币：100 → 777,777”。
+  确认后弹出“原档已安全更新”；设备原文件重新解析金币 777777、校验 777，与 Python 期望字节完全一致。
+- 应用专属备份：/storage/emulated/0/Android/data/com.awake1mg.pgvz/files/Documents/backups/20261221-110856/user1.dat
+  与原始合成存档逐字节一致（SHA-256 dc98e05d2336f79f…）。
+- 实机点击解锁迷你游戏开关与“一键补满”，界面对应开关为开启、两项计数值为 20，
+  底部显示“有 3 项修改尚未保存 · 原文件未改动”。
+- 编辑金币时弹出系统软键盘，根布局调整大小（adjustResize），内容可滚动，底部状态与保存按钮保持可见。
+- 验证结束后 pm clear 清除应用测试数据，并删除设备上的合成测试文件；保留已安装的正式 APK。

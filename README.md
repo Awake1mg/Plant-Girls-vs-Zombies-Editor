@@ -1,12 +1,49 @@
 # 植物娘大战僵尸存档修改器
 
-**pgvz-editor v0.0.3** —— 一款适用于 Windows 的《植物娘大战僵尸》桌面存档修改器与游戏内实时内存修改工具，支持游戏新旧两个版本。
+**pgvz-editor v0.0.3** —— 一款《植物娘大战僵尸》存档修改器，提供 Windows 桌面版（离线存档编辑与实时内存修改）和 Android 离线版，支持游戏新旧两个版本的玩家存档。
 
-编辑器保留了原有的离线存档工具（带格式校验的玩家档案编辑、独立存档槽、先备份再显式覆盖、副本导出），并新增了 **“阵容与内存”** 页面，可对由编辑器启动的游戏进行实时修改。
+## Windows 桌面版
+
+Windows 编辑器保留了原有的离线存档工具（带格式校验的玩家档案编辑、独立存档槽、先备份再显式覆盖、副本导出），并新增了 **“阵容与内存”** 页面，可对由编辑器启动的游戏进行实时修改。
 
 ![阵容与内存页面](docs/ui-preview-live.png)
 
-## v0.0.3 —— 界面焕新与整列种植
+## Android 离线版（同为 v0.0.3）
+
+Android 版把同样的离线存档编辑能力带到了平板和手机：**完全在本机离线运行，只通过系统文件选择器（SAF）访问你主动选择的 `userN.dat`**，不申请网络权限或存储权限，没有第三方依赖、广告或数据上传。
+
+> Android 版是纯离线存档编辑器，**不包含** Windows 版的实时内存阵容、自动连接、自定义出怪、整行复制与整行/整列种植；它不会、也无法连接 Windows 游戏进程。这些实时功能仍由 Windows 版提供。
+
+- **安装包**：发布页的 `pgvz-editor-android-0.0.3.apk`。包名 `com.awake1mg.pgvz`，`versionName 0.0.3`，`versionCode 3`，`minSdk 24`，`targetSdk 35`；与 Windows 版共用同一个版本号。
+- **横屏适配**：Activity 声明 `sensorLandscape`，界面按平板/手机横屏的宽高重新排布——深绿色侧栏固定在左，顶部为收拢的存档概览，三个页面各自可垂直滚动；底部校验状态与“导出修改副本”“备份并覆盖原档”按钮始终可达。软键盘弹出时采用 `adjustResize`，编辑区可滚动、状态和保存按钮保持在键盘上方。
+- **资源与进度**：玩家名称、金币、当前冒险关卡、已通关次数、击杀僵尸数、累计消费金币；输入框带范围校验，并在修改时实时显示“尚未保存”或“请先修正”。
+- **解锁与模式**：解锁迷你游戏 / 解谜模式 / 生存模式、冒险困难模式四个开关；小游戏上限与已解锁数、解谜模式已解锁数、我是僵尸已解锁数，配有“一键补满”“两项补满”快捷按钮；植物图鉴显示已发现数量并支持“一键全开”。小游戏已解锁数大于上限时会被拒绝保存。
+- **打开与校验**：通过系统文件选择器打开旧版或新版玩家存档；完整解析结构、逐字节回读并校验结尾值 `777`，同时显示文件大小、结构与 SHA-256。应用记住上次打开的文件，重启后可继续编辑；可在加载时单独选择其他 `userN.dat`。
+- **导出与保存**：`导出修改副本…` 保留原文件，通过系统文件选择器另存为新的 `.dat` 并可同时改名，写入后立即回读校验；`备份并覆盖原档…` 会先确认修改清单，再把原文件备份到应用专属目录，随后替换并用完整解析器回读校验，不能同时修改玩家名。覆盖原档前会检测文件是否被其他程序改动；存在未保存草稿时按返回键会先确认。
+
+<p align="center">
+  <img src="docs/android-preview-start.png" width="49%" alt="Android 横屏：打开存档">
+  <img src="docs/android-preview-resources.png" width="49%" alt="Android 横屏：资源与进度">
+</p>
+<p align="center">
+  <img src="docs/android-preview-unlocks.png" width="49%" alt="Android 横屏：解锁与模式">
+  <img src="docs/android-preview-save.png" width="49%" alt="Android 横屏：保存与导出">
+</p>
+
+### Android 实机验证
+
+在已连接的 **Xiaomi Pad 5 Pro（型号 M2105K81AC，Android 13 / API 33，360 dpi）** 上安装并实际运行了签名后的 `pgvz-editor-android-0.0.3.apk`，全部测试均使用仓库生成的合成存档：
+
+- 横屏冷启动、重新安装后启动，以及从系统文件选择器返回应用时均保持横屏；界面正常显示，日志中无崩溃。
+- 通过系统文件选择器分别载入合成的新版与旧版 `userN.dat`，均显示“格式校验通过”并正确回填字段。
+- 在实机把金币从 `100` 改为 `654321` 后点击“导出修改副本…”：导出文件重新解析为正确金币值、结尾校验 `777`，并与桌面版 Python 解析器计算出的期望结果**逐字节一致**，原文件哈希未变。
+- 在实机把金币改为 `777777` 并确认“备份并覆盖原档…”：覆盖后的文件与 Python 期望结果**逐字节一致**；应用专属备份目录中的备份与原始合成存档**逐字节一致**，可用于回滚。
+- 在实机切换解锁开关并使用“一键补满”，界面正确显示 3 项草稿修改；编辑时出现软键盘，内容区自适应压缩并可继续操作。
+- 验证结束后已清除设备上的合成测试文件和应用测试数据，只保留已签名的正式 APK；没有读写任何真实玩家存档。
+
+Android 版的存档解析器是从桌面版逻辑独立移植的纯 Java 实现。它在同一批合成存档上与 Python 版逐字节比对通过 **49 项断言**（旧/新布局往返、改名引起偏移重排、范围与只读字段拒绝、图鉴/邮件保留等），源码见 `android/tests/SaveFormatSelfTest.java`，详细记录见 `docs/android-test-results.txt`。
+
+## v0.0.3 —— 界面焕新、整列种植与 Android 离线版
 
 - **整列种植**：在“阵容与内存”页的“批量种植”工具中，选择一种植物并指定第 1–9 列，点击 **种满整列**，即可一次种满该列所有可种植的格子。它和整行种植共用同一份植物选择，只种在游戏 `CanPlantAt` 允许的位置，跳过已有植物或不可种植的格子；选择模仿者时会使用旁边的“模仿者目标”。同一工具中的 **种满整行** 仍可选择第 1–6 行使用。
 - **界面焕新**：重新设计了桌面界面。左侧深绿色导航栏串联“阵容与内存 / 资源与进度 / 解锁与模式 / 保存方式”，顶部存档信息收拢为一条概览；实时开关改成卡片式滑块，十个卡槽改为 5×2 排列，资源字段改为两列卡片，勾选框、按钮与状态提示也换成了更简洁统一的扁平样式。操作逻辑与存档格式保持不变。
@@ -52,7 +89,15 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 ## 下载与构建
 
-发布页提供单文件版 `pgvz-editor.exe` 和便携版 `pgvz-editor-windows-x64.zip` 作为备用方案。单文件版使用 `--runtime-tmpdir .` 构建，启动时会于当前工作目录中创建临时解压目录 `_MEI...`。请从可写目录启动它（通常是直接双击存放在可写文件夹中的 EXE，或使用解压后的便携版文件夹），不要从只读目录启动。正常退出时会自动清除临时目录。如果电脑对解压有限制，请改用便携版 ZIP。
+同一个 v0.0.3 发布页提供 Windows 与 Android 两种版本：
+
+| 平台 | 发布资产 | 说明 |
+| --- | --- | --- |
+| Windows | `pgvz-editor.exe` | 单文件版，离线存档编辑 + 实时内存功能；带自签名 Authenticode 时间戳签名 |
+| Windows | `pgvz-editor-windows-x64.zip` | 便携备用包 |
+| Android | `pgvz-editor-android-0.0.3.apk` | 横屏离线存档编辑器，`versionName 0.0.3` / `versionCode 3` |
+
+Windows 单文件版使用 `--runtime-tmpdir .` 构建，启动时会于当前工作目录中创建临时解压目录 `_MEI...`。请从可写目录启动它（通常是直接双击存放在可写文件夹中的 EXE，或使用解压后的便携版文件夹），不要从只读目录启动。正常退出时会自动清除临时目录。如果电脑对解压有限制，请改用便携版 ZIP。
 
 从源码运行：
 
@@ -71,6 +116,19 @@ python save_editor_gui.py
 - `tests/test_self_contained.py`、`tests/test_live_editor.py`
 
 第三方运行时声明见 `docs/THIRD-PARTY-NOTICES.txt`。
+
+### Android 版从源码构建
+
+Android 工程位于 `android/`，使用纯 Java 与 Android 系统框架实现，不依赖 Gradle、AndroidX 或第三方库。构建需要 JDK 17+、Android SDK `platforms;android-35` 与 `build-tools;35.0.1`。构建脚本会依次运行 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`：
+
+```powershell
+cd android
+.\build.ps1 -SdkRoot "D:\android-sdk" -SigningProperties "D:\path\to\signing.properties"
+```
+
+- `signing.properties` 包含 `storeFile`、`storeType`、`storePassword`、`keyAlias`、`keyPassword`，仅保存在构建机本地，不随仓库提交；本地测试可用 `.\build.ps1 -Unsigned` 跳过签名。
+- 输出为 `android\dist\pgvz-editor-android-0.0.3.apk`。核心源码在 `android/app/src/main/java/com/awake1mg/pgvz/MainActivity.java` 与同目录的 `SaveFormat.java`，界面预览在 `docs/android-preview-*.png`。
+- 正式 APK 使用独立的 Android 发布密钥（证书 `CN=Awake1mg, OU=pgvz-editor, O=Awake1mg, C=CN`）签名，APK 签名方案 v2 + v3 验证通过；证书 SHA-256 指纹为 `46:1D:15:79:F9:8C:CB:92:46:1E:79:3C:06:20:D6:5E:7C:D5:71:C1:91:0B:AC:41:24:40:74:76:48:24:B5:FB`，公钥证书见 `docs/pgvz-editor-android-cert.pem`。
 
 本工具是非官方粉丝作品，与游戏开发商及发行商无关。
 若有侵权，请联系删除。
