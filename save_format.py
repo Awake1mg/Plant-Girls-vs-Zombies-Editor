@@ -12,14 +12,12 @@ Only the Python standard library is required.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 import struct
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 PROFILE_MAGIC = 99_816_666
 BOARD_MAGIC = 14_372_508
 SAVE_TYPE_MAGIC = 20_208_888
-SUPPORTED_PROFILE_VERSION = 16
 SUPPORTED_PROFILE_VERSIONS = (16, 21)
 FINAL_CHECK = 777
 LIST_COUNT_MAGIC = 1_437_666
@@ -116,9 +114,6 @@ class _Reader:
             ) from exc
         self.pos += size
         return value
-
-    def i8(self) -> int:
-        return self._unpack("<b")
 
     def u8(self) -> int:
         return self._unpack("<B")
@@ -708,43 +703,3 @@ def clone_with_identity(
     if verify.name != checked_name or verify.get("mId") != new_id:
         raise SaveFormatError("创建独立槽位时身份回读不一致。")
     return result
-
-
-def describe_profile(save: ProfileSave) -> dict[str, Any]:
-    """Small JSON-friendly summary used by reports and tests."""
-
-    return {
-        "file_size": len(save.raw),
-        "version": save.version,
-        "name": save.name,
-        "id": save.get("mId"),
-        "use_seq": save.get("mUseSeq"),
-        "level": save.get("mLevel"),
-        "coins": save.get("mCoins"),
-        "finished_adventure": save.get("mFinishedAdventure"),
-        "zombies_killed": save.get("mZombiesKilled"),
-        "money_spent": save.get("mMoneySpent"),
-        "minigames_unlocked": save.get("mMiniGamesUnlocked"),
-        "minigames_unlockable": save.get("mMiniGamesUnlockable"),
-        "vasebreaker_unlocked": save.get("mVasebreakerUnlocked"),
-        "izombie_unlocked": save.get("mIZombieUnlocked"),
-        "has_unlocked_minigames": save.get("mHasUnlockedMinigames"),
-        "has_unlocked_puzzle_mode": save.get("mHasUnlockedPuzzleMode"),
-        "has_unlocked_survival_mode": save.get("mHasUnlockedSurvivalMode"),
-        "hard_adventure": save.get("mAdventureModeHard"),
-        "potted_capacity": save.num_potted_plants,
-        "potted_slots_present": sum(save.potted_present),
-        "plant_types_discovered": sum(save.plant_types_used),
-        "online_records": len(save.online_records),
-        "app_version": save.app_version_string,
-        "final_check": save.final_check,
-    }
-
-
-def read_profile_file(path: str | Path) -> ProfileSave:
-    p = Path(path)
-    try:
-        data = p.read_bytes()
-    except OSError as exc:
-        raise SaveFormatError(f"无法读取 {p}：{exc}") from exc
-    return parse_profile(data)

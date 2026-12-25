@@ -1,7 +1,7 @@
 # pgvz-editor Android live agent. Executed inside the game's own IronPython scope.
 # A MonoMod detour on Lawn.Board.Update runs queued mutations on the real game
 # thread; the WebSocket handler itself only enqueues work and reads snapshots.
-import clr, System, traceback, os, re, shutil, time, random
+import clr, System, os, shutil, time, random
 import Sexy, Lawn
 clr.AddReference('MonoMod.RuntimeDetour')
 from MonoMod.RuntimeDetour import Hook
