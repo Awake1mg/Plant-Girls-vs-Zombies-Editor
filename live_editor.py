@@ -28,9 +28,6 @@ from ui_kit import (
     BORDER,
     CARD,
     DANGER,
-    FAINT,
-    FONT,
-    FONT_BODY,
     FONT_BODY_BOLD,
     FONT_BUTTON_SMALL,
     FONT_PAGE,
@@ -234,9 +231,6 @@ class LiveMemoryController:
             self._pids_cache = set()
         self._pids_checked_at = now
         return set(self._pids_cache)
-
-    def game_running(self) -> bool:
-        return bool(self.running_game_pids())
 
     def _session_directories(self) -> list[Path]:
         roots: list[Path] = []

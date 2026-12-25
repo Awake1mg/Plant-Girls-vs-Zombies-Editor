@@ -65,22 +65,16 @@ GOLD_BORDER = WARN_BORDER
 # Typography
 # ---------------------------------------------------------------------------
 FONT = "Microsoft YaHei UI"
-FONT_BRAND = (FONT, 14, "bold")
-FONT_BRAND_SUB = (FONT, 8)
 FONT_NAV = (FONT, 10, "bold")
-FONT_TITLE = (FONT, 22, "bold")
-FONT_SUBTITLE = (FONT, 10)
 FONT_PAGE = (FONT, 18, "bold")
 FONT_SECTION = (FONT, 11, "bold")
 FONT_BODY = (FONT, 10)
 FONT_BODY_BOLD = (FONT, 10, "bold")
 FONT_SMALL = (FONT, 9)
 FONT_TINY = (FONT, 8)
-FONT_TAB = (FONT, 10, "bold")
 FONT_BUTTON = (FONT, 10, "bold")
 FONT_BUTTON_SMALL = (FONT, 9, "bold")
 FONT_SUMMARY_VALUE = (FONT, 15, "bold")
-FONT_MONO = ("Cascadia Mono", 9)
 
 
 def _parent_bg(parent: tk.Misc) -> str:

@@ -29,9 +29,7 @@ import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 /**
  * 悬浮版“阵容编辑器”。和主界面共用 LiveBridge / live_agent.py：
@@ -61,7 +59,6 @@ public class FloatingModService extends Service {
     private boolean polling = false, busy = false, syncing = false, expanded = false;
     private int targetSeed = 0, widthDp = 532;
     private float density;
-    private final int[] quickPlants = {1, 0, 5, 7, 4, 3, 6, 20, 30};
 
     private final Runnable poller = new Runnable() {
         @Override public void run() {
