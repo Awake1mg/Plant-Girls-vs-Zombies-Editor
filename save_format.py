@@ -223,6 +223,8 @@ EDITABLE_FIELDS = frozenset(
         "mAdventureModeHard",
         "mClassicSeedChooser",
         "mCoinAutoCollect",
+        "mPlayTimeActivePlayer",
+        "mPlayTimeInactivePlayer",
         "mMiniGamesUnlocked",
         "mMiniGamesUnlockable",
         "mVasebreakerUnlocked",
