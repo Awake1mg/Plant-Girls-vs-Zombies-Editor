@@ -141,11 +141,15 @@ class SaveEditorApp(tk.Tk):
         self.finished_var = tk.StringVar()
         self.zombies_var = tk.StringVar()
         self.moneyspent_var = tk.StringVar()
+        self.playtime_active_var = tk.StringVar()
+        self.playtime_inactive_var = tk.StringVar()
 
         self.unlock_minigames_var = tk.BooleanVar()
         self.unlock_puzzle_var = tk.BooleanVar()
         self.unlock_survival_var = tk.BooleanVar()
         self.hard_mode_var = tk.BooleanVar()
+        self.classic_chooser_var = tk.BooleanVar()
+        self.coin_auto_collect_var = tk.BooleanVar()
 
         self.minigame_limit_var = tk.StringVar()
         self.minigame_unlocked_var = tk.StringVar()
@@ -185,6 +189,18 @@ class SaveEditorApp(tk.Tk):
                 NUMERIC_RANGES["mMoneySpent"],
             ),
             (
+                self.playtime_active_var,
+                "mPlayTimeActivePlayer",
+                "游玩时间（活跃）",
+                NUMERIC_RANGES["mPlayTimeActivePlayer"],
+            ),
+            (
+                self.playtime_inactive_var,
+                "mPlayTimeInactivePlayer",
+                "游玩时间（非活跃）",
+                NUMERIC_RANGES["mPlayTimeInactivePlayer"],
+            ),
+            (
                 self.minigame_limit_var,
                 "mMiniGamesUnlockable",
                 "小游戏可解锁上限",
@@ -214,6 +230,9 @@ class SaveEditorApp(tk.Tk):
             (self.unlock_puzzle_var, "mHasUnlockedPuzzleMode", "解锁解谜模式"),
             (self.unlock_survival_var, "mHasUnlockedSurvivalMode", "解锁生存模式"),
             (self.hard_mode_var, "mAdventureModeHard", "冒险困难模式"),
+            # Present only in newer saves (v17+/v18+); guarded on load/collect.
+            (self.classic_chooser_var, "mClassicSeedChooser", "经典选卡界面"),
+            (self.coin_auto_collect_var, "mCoinAutoCollect", "金币自动收集"),
         ]
 
     def _trace_variables(self) -> None:
@@ -405,7 +424,7 @@ class SaveEditorApp(tk.Tk):
             spin: tuple[int, int] | None = None,
         ) -> tk.Widget:
             padx = (0, 6) if col == 0 else (6, 0)
-            pady = (0, 6) if row < 2 else (0, 0)
+            pady = (0, 6) if row < 3 else (0, 0)
             card = tk.Frame(
                 grid, bg=SURFACE_SOFT, highlightbackground=BORDER,
                 highlightthickness=1, padx=16, pady=9,
@@ -449,6 +468,14 @@ class SaveEditorApp(tk.Tk):
         )
         add_field(
             2, 1, "累计消费金币", self.moneyspent_var, "不影响当前持有的金币"
+        )
+        add_field(
+            3, 0, "游玩时间（活跃）", self.playtime_active_var,
+            "游戏内部计数，单位以游戏为准",
+        )
+        add_field(
+            3, 1, "游玩时间（非活跃）", self.playtime_inactive_var,
+            "游戏内部计数，单位以游戏为准",
         )
 
         tip = tk.Frame(
@@ -722,12 +749,18 @@ class SaveEditorApp(tk.Tk):
             self.finished_var.set(str(parsed.get("mFinishedAdventure")))
             self.zombies_var.set(str(parsed.get("mZombiesKilled")))
             self.moneyspent_var.set(str(parsed.get("mMoneySpent")))
+            self.playtime_active_var.set(str(parsed.get("mPlayTimeActivePlayer")))
+            self.playtime_inactive_var.set(
+                str(parsed.get("mPlayTimeInactivePlayer"))
+            )
             self.minigame_limit_var.set(str(parsed.get("mMiniGamesUnlockable")))
             self.minigame_unlocked_var.set(str(parsed.get("mMiniGamesUnlocked")))
             self.vasebreaker_var.set(str(parsed.get("mVasebreakerUnlocked")))
             self.izombie_var.set(str(parsed.get("mIZombieUnlocked")))
             for var, field, _label in self.boolean_specs:
-                var.set(bool(parsed.get(field)))
+                var.set(
+                    bool(parsed.get(field)) if field in parsed.fields else False
+                )
             self._plant_all_pending = None
         finally:
             self.loading = False
@@ -839,6 +872,8 @@ class SaveEditorApp(tk.Tk):
                 changes[field] = value
 
         for var, field, _label in self.boolean_specs:
+            if field not in parsed.fields:
+                continue  # option added in a newer save version
             value = bool(var.get())
             if value != bool(parsed.get(field)):
                 changes[field] = value

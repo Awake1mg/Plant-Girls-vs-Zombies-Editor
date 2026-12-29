@@ -113,6 +113,8 @@ public class MainActivity extends Activity {
         NUMERIC_LABELS.put("mFinishedAdventure", "已通关次数");
         NUMERIC_LABELS.put("mZombiesKilled", "击杀僵尸数");
         NUMERIC_LABELS.put("mMoneySpent", "累计消费金币");
+        NUMERIC_LABELS.put("mPlayTimeActivePlayer", "游玩时间（活跃）");
+        NUMERIC_LABELS.put("mPlayTimeInactivePlayer", "游玩时间（非活跃）");
         NUMERIC_LABELS.put("mMiniGamesUnlockable", "小游戏可解锁上限");
         NUMERIC_LABELS.put("mMiniGamesUnlocked", "小游戏已解锁数");
         NUMERIC_LABELS.put("mVasebreakerUnlocked", "解谜模式已解锁数");
@@ -122,9 +124,12 @@ public class MainActivity extends Activity {
     private static final String[] BOOL_FIELDS = {
         "mHasUnlockedMinigames", "mHasUnlockedPuzzleMode",
         "mHasUnlockedSurvivalMode", "mAdventureModeHard",
+        // Present only in newer saves (v17+/v18+); guarded on load/collect.
+        "mClassicSeedChooser", "mCoinAutoCollect",
     };
     private static final String[] BOOL_LABELS = {
         "解锁迷你游戏", "解锁解谜模式", "解锁生存模式", "冒险困难模式",
+        "经典选卡界面", "金币自动收集",
     };
 
     private float density;
@@ -559,8 +564,10 @@ public class MainActivity extends Activity {
             {"mFinishedAdventure", "已通关次数", "每完整通关一轮 +1，不会补发奖励"},
             {"mZombiesKilled", "击杀僵尸数", "64 位整数统计值"},
             {"mMoneySpent", "累计消费金币", "不影响当前持有的金币"},
+            {"mPlayTimeActivePlayer", "游玩时间（活跃）", "游戏内部计数，单位以游戏为准"},
+            {"mPlayTimeInactivePlayer", "游玩时间（非活跃）", "游戏内部计数，单位以游戏为准"},
         };
-        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+        for (int rowIndex = 0; rowIndex < 4; rowIndex++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setBaselineAligned(false);
@@ -1300,6 +1307,7 @@ public class MainActivity extends Activity {
             if (value != parsed.getLong(field)) out.values.put(field, Long.valueOf(value));
         }
         for (Map.Entry<String, Switch> entry : switchViews.entrySet()) {
+            if (!parsed.fields.containsKey(entry.getKey())) continue;
             boolean value = entry.getValue().isChecked();
             if (value != parsed.getBool(entry.getKey())) out.values.put(entry.getKey(), Boolean.valueOf(value));
         }
@@ -1370,7 +1378,9 @@ public class MainActivity extends Activity {
                 entry.getValue().setText(String.valueOf(parsed.getLong(entry.getKey())));
             }
             for (Map.Entry<String, Switch> entry : switchViews.entrySet()) {
-                entry.getValue().setChecked(parsed.getBool(entry.getKey()));
+                entry.getValue().setChecked(
+                    parsed.fields.containsKey(entry.getKey())
+                        && parsed.getBool(entry.getKey()));
             }
         } finally {
             loading = false;
@@ -1761,7 +1771,7 @@ public class MainActivity extends Activity {
             try {
                 nameEdit.setText(parsed.name());
                 for (Map.Entry<String, EditText> entry : numericEdits.entrySet()) entry.getValue().setText(String.valueOf(parsed.getLong(entry.getKey())));
-                for (Map.Entry<String, Switch> entry : switchViews.entrySet()) entry.getValue().setChecked(parsed.getBool(entry.getKey()));
+                for (Map.Entry<String, Switch> entry : switchViews.entrySet()) entry.getValue().setChecked(parsed.fields.containsKey(entry.getKey()) && parsed.getBool(entry.getKey()));
             } finally {
                 loading = false;
             }

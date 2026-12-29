@@ -122,7 +122,8 @@ public final class SaveFormat {
         "mName", "mCoins", "mLevel", "mFinishedAdventure", "mZombiesKilled",
         "mMoneySpent", "mHasUnlockedMinigames", "mHasUnlockedPuzzleMode",
         "mHasUnlockedSurvivalMode", "mAdventureModeHard", "mClassicSeedChooser",
-        "mCoinAutoCollect", "mMiniGamesUnlocked", "mMiniGamesUnlockable",
+        "mCoinAutoCollect", "mPlayTimeActivePlayer", "mPlayTimeInactivePlayer",
+        "mMiniGamesUnlocked", "mMiniGamesUnlockable",
         "mVasebreakerUnlocked", "mIZombieUnlocked", "mPlantTypesUsed"
     ));
 
