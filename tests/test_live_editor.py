@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -21,7 +22,10 @@ class LiveEditorTests(unittest.TestCase):
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_PUMPKIN], "南瓜壳")
         self.assertEqual(live_editor.PLANT_NAMES[live_editor.SEED_IMITATER], "模仿者")
         self.assertEqual(set(live_editor.PATTERNS.values()), {"single", "uniform", "random"})
-        self.assertEqual(save_editor_gui.__version__, "0.0.3")
+        self.assertEqual(
+            save_editor_gui.__version__,
+            (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
+        )
         self.assertEqual(save_editor_gui.APP_NAME, "Plant Girls vs Zombies Editor")
 
     def test_command_channel_roundtrip(self) -> None:
@@ -100,6 +104,52 @@ class LiveEditorTests(unittest.TestCase):
             controller.attach_session(session, 4321)
             self.assertEqual(controller.seq, 7)
             self.assertEqual(controller.attached_pid, 4321)
+
+
+    def test_catalogs_match_android(self) -> None:
+        """Plant/zombie catalogs are duplicated in Java; keep them in sync."""
+        java = (
+            ROOT
+            / "android/app/src/main/java/com/awake1mg/pgvz/LiveBridge.java"
+        ).read_text(encoding="utf-8")
+
+        def java_catalog(name: str) -> list[str]:
+            match = re.search(name + r"\s*=\s*\{(.*?)\};", java, re.S)
+            self.assertIsNotNone(match, name)
+            return re.findall(r'"([^"]+)"', match.group(1))
+
+        self.assertEqual(java_catalog("PLANT_NAMES"), live_editor.PLANT_NAMES)
+        self.assertEqual(java_catalog("ZOMBIE_NAMES"), live_editor.ZOMBIE_NAMES)
+
+    def test_version_strings_match_version_file(self) -> None:
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        places = {
+            "save_editor_gui.py": save_editor_gui.__version__,
+            "AndroidManifest.xml": re.search(
+                r'android:versionName="([^"]+)"',
+                (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(
+                    encoding="utf-8"
+                ),
+            ).group(1),
+            "android/build.ps1": re.search(
+                r'"--version-name",\s*"([^"]+)"',
+                (ROOT / "android/build.ps1").read_text(encoding="utf-8"),
+            ).group(1),
+            "version_info.txt": re.search(
+                r"ProductVersion', u'([^']+)'",
+                (ROOT / "version_info.txt").read_text(encoding="utf-8"),
+            ).group(1),
+            "MainActivity.java": re.search(
+                r'label\("v([0-9.]+) ·',
+                (
+                    ROOT
+                    / "android/app/src/main/java/com/awake1mg/pgvz/MainActivity.java"
+                ).read_text(encoding="utf-8"),
+            ).group(1),
+        }
+        for place, found in places.items():
+            self.assertEqual(found, version, f"{place} != VERSION")
 
 
 if __name__ == "__main__":
