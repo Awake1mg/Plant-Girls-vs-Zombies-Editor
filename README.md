@@ -46,19 +46,6 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 The live hook was exercised in the real 1.3.1 runtime, and the earlier v0.0.2 hook attached successfully to a running 1.4.5 process (startup-hook loading, MonoMod trampoline, state polling observed). The final auto-connect implementation was exercised against that actual still-running 1.4.5 game: discovery matched its PID, attached the legacy IPC session, and read `ready=1`, `board=1` without issuing any memory-write command. The 1.4.5 metadata still contains every reflected field/method used by the hook. Exhaustive in-game validation of every switch (all special zombies, roof rows, and every Imitater/upgrade card in every game mode) was not completed. The save-lineup action was verified against the v21 byte layout, card-group mapping and a backup-copy test, but was not force-tested against a user's in-progress real battle. Please report the level/mode, card and steps if something does not behave as expected.
 
-## Code signing
-
-Release executables are Authenticode-signed with the self-signed certificate subject **`Awake1mg`** and a timestamp. Certificate SHA-1 thumbprint: `9CB8DCAFD069213A4BEAE769D6F6294CA914F9A8`.
-
-The public certificate is `docs/Awake1mg-codesign.cer` (also bundled in the portable zip). A self-signed certificate is not publicly trusted by default. On another PC, if Windows shows an unknown-publisher prompt, import only the public certificate into the current user's trusted stores:
-
-```powershell
-certutil -user -addstore Root Awake1mg-codesign.cer
-certutil -user -addstore TrustedPublisher Awake1mg-codesign.cer
-```
-
-Never share a private key. SmartScreen reputation is separate from a valid self-signature.
-
 ## Downloads and build
 
 The release provides a single-file `pgvz-editor.exe` and a portable `pgvz-editor-windows-x64.zip` fallback. The one-file build uses `--runtime-tmpdir .`, so its bootloader creates its temporary `_MEI...` extraction folder in the current working directory. Start it from a writable folder (normally double-clicking the EXE in its own folder, or using the portable extracted folder). Do not launch it from a read-only directory. A normal exit removes the temporary folder. If extraction is restricted on your PC, use the zip.
@@ -75,7 +62,7 @@ python save_editor_gui.py
 
 - `save_editor_gui.py`, `save_format.py`, `profiles.py`, `live_editor.py`
 - `hook/PgvzHook.cs`, `hook/PgvzHook.dll`, MonoMod RuntimeDetour/Utils and Mono.Cecil runtime DLLs
-- `assets/pgvz-editor.ico`, `docs/icon-256.png`, `docs/Awake1mg-codesign.cer`
+- `assets/pgvz-editor.ico`, `docs/icon-256.png`
 - `LICENSE`, `build.ps1`, `version_info.txt`, launcher batch file
 - `tests/test_self_contained.py`, `tests/test_live_editor.py`
 
