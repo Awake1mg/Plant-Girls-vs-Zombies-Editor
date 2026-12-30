@@ -134,10 +134,6 @@ class LiveEditorTests(unittest.TestCase):
                     encoding="utf-8"
                 ),
             ).group(1),
-            "android/build.ps1": re.search(
-                r'"--version-name",\s*"([^"]+)"',
-                (ROOT / "android/build.ps1").read_text(encoding="utf-8"),
-            ).group(1),
             "version_info.txt": re.search(
                 r"ProductVersion', u'([^']+)'",
                 (ROOT / "version_info.txt").read_text(encoding="utf-8"),
@@ -150,6 +146,9 @@ class LiveEditorTests(unittest.TestCase):
                 ).read_text(encoding="utf-8"),
             ).group(1),
         }
+        android_build = (ROOT / "android/build.ps1").read_text(encoding="utf-8")
+        self.assertIn('..\\\\VERSION', android_build)
+        self.assertIn('"--version-name", $version', android_build)
         for place, found in places.items():
             self.assertEqual(found, version, f"{place} != VERSION")
 
