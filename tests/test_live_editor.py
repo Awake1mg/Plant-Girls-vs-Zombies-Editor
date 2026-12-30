@@ -95,12 +95,14 @@ class LiveEditorTests(unittest.TestCase):
             session.mkdir()
             state = session / "state.txt"
             state.write_text("protocol=1\npid=4321\nready=1\nboard=1\nseq=9\n", encoding="utf-8")
-            self.assertEqual(controller.discover_session({4321}), (session, 4321))
+            # Windows may resolve TEMP through its long or 8.3 path alias.
+            expected_session = session.resolve()
+            self.assertEqual(controller.discover_session({4321}), (expected_session, 4321))
             self.assertIsNone(controller.discover_session({9999}))
             # Old v0.0.2 hooks did not write pid in state.txt.
             state.write_text("protocol=1\nready=1\nboard=1\nseq=7\n", encoding="utf-8")
             (session / "hook.log").write_text("12:45:58.569 hook Initialize, pid=4321\n", encoding="utf-8")
-            self.assertEqual(controller.discover_session({4321}), (session, 4321))
+            self.assertEqual(controller.discover_session({4321}), (expected_session, 4321))
             controller.attach_session(session, 4321)
             self.assertEqual(controller.seq, 7)
             self.assertEqual(controller.attached_pid, 4321)
