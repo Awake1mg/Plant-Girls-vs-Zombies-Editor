@@ -2,14 +2,9 @@
 
 **PGVZ Editor** 是面向《植物娘大战僵尸》的非官方存档与实时阵容编辑工具，提供 Windows 桌面版和 Android 移植版。项目以本地处理为主：存档先解析、校验，再由用户明确选择导出副本或备份后覆盖；实时功能只针对正在运行的游戏会话。
 
-> 当前源码版本：**v0.0.4（双端构建验证中）**；当前可下载的稳定版仍为 **v0.0.3**。请从 [GitHub Releases](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases) 下载稳定版。源码版本更新不代表安装包已发布；以 Release 附件和版本说明为准。
+> 当前源码版本：**v0.0.4**。Windows x64、Android APK 与源码归档均已通过 GitHub Actions 构建；v0.0.4 Release 尚待发布。可先从 [Actions 构建记录](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions/runs/52702080891) 下载测试产物。
 
-<p align="center">
-  <img src="docs/ui-preview-live.png" width="49%" alt="Windows 桌面版阵容编辑器预览">
-  <img src="docs/android-preview-live.png" width="49%" alt="Android 版实时编辑页面预览">
-</p>
-
-> **v0.0.4 源码改动**：桌面版加入适配较小屏幕的滚动页面和较低的窗口最小尺寸；Windows 与 Android 构建现在统一读取根目录 `VERSION`。双端安装包正在由 GitHub Actions 构建，尚未替换 v0.0.3 稳定版附件。
+> **v0.0.4 更新**：桌面版加入适配较小屏幕的滚动页面和较低的窗口最小尺寸；Windows 与 Android 构建统一读取根目录 `VERSION`。GitHub Actions 已成功构建 Windows x64 EXE/ZIP、Android APK 和源码 ZIP。
 
 ## 下载
 
@@ -17,7 +12,7 @@
 | --- | --- | --- |
 | Windows x64 | `pgvz-editor.exe` | 单文件桌面版 |
 | Windows x64 | `pgvz-editor-windows-x64.zip` | 便携包；遇到单文件临时解压受限时优先使用 |
-| Android | `pgvz-editor-android-0.0.3.apk` | 横屏 Android 移植版 |
+| Android | `pgvz-editor-android-0.0.4.apk` | 横屏 Android 测试构建；CI 临时签名，仅适合全新安装测试 |
 
 [查看所有版本与下载附件](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases)
 
@@ -34,7 +29,7 @@
 ### Android 移植版
 - 横屏离线存档编辑、校验、导出副本与备份覆盖。
 - 通过本机游戏包自带的 IronPython 调试服务进行实时连接；不需要 root 或 ptrace。
-- 支持实时阳光与卡槽修改，并提供悬浮修改窗。后续 v0.0.3 Release 更新补齐了更多阵容工具；请以该 Release 最终说明为准。
+- 支持实时阳光与卡槽修改，并提供悬浮修改窗。具体能力依赖游戏版本与内置调试服务。
 - 实时能力依赖目标游戏版本内置的调试服务和对象字段，不能保证适用于所有游戏版本。
 
 ## 使用前须知
@@ -72,7 +67,7 @@ cd android
 
 ## 双端自动构建
 
-`.github/workflows/build-both.yml` 会在推送到 `main` 后分别构建 Windows x64 EXE/ZIP 和 Android APK，并运行 Windows 公开测试。Actions 构建产物暂存 14 天，可在 [Actions](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions) 对应运行记录的 Artifacts 中下载。Android CI 使用临时测试签名密钥，**仅供全新安装测试，不可覆盖安装正式版**；正式发布必须使用原 Android 发布密钥重新签名。
+`.github/workflows/build-both.yml` 会在推送到 `main` 后构建 Windows x64 EXE/ZIP、Android APK 和源码 ZIP。构建产物暂存 14 天，可在 [v0.0.4 构建记录](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions/runs/52702080891) 的 Artifacts 中下载。Android CI 使用临时测试签名密钥，**仅供全新安装测试，不可覆盖安装正式版**；正式发布必须使用原 Android 发布密钥重新签名。
 
 ## 测试与验证
 
@@ -82,9 +77,10 @@ Windows 公开测试：
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-当前 v0.0.3 的记录：
-- Windows：公开自包含测试 9 项通过；部分实时功能仍需在真实对局中逐项验证。
-- Android：解析器 49 项断言通过；实机离线编辑、导出/覆盖和部分实时功能有记录。
+v0.0.4 构建验证：
+- Windows x64、Android APK、源码 ZIP 三个 CI 构建任务均成功。
+- Python checks 工作流通过。
+- CI 构建成功不等于完成所有游戏版本的实机兼容性测试；实时功能仍需在真实对局中逐项验证。
 - 详细记录：[Windows 测试结果](docs/test-results.txt)、[Android 测试结果](docs/android-test-results.txt)。
 
 ## 版本说明
