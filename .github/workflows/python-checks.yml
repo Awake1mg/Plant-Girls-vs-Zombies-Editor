@@ -1,0 +1,25 @@
+name: Python checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python sources
+        run: python -m py_compile save_editor_gui.py ui_kit.py live_editor.py save_format.py profiles.py
+      - name: Run public tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v

@@ -108,8 +108,9 @@ class SaveEditorApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title(f"{APP_TITLE} v{__version__}")
-        self.geometry("1260x960")
-        self.minsize(1250, 960)
+        # Keep the editor usable on common laptop displays; long pages scroll.
+        self.geometry("1260x860")
+        self.minsize(1080, 720)
         self.configure(bg=BG)
         try:
             icon_path = RESOURCE_DIR / "assets" / "pgvz-editor.ico"
