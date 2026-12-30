@@ -49,7 +49,7 @@ from ui_kit import (
     ScrollableFrame,
 )
 
-__version__ = "0.0.3"
+__version__ = "0.0.4"
 APP_NAME = "Plant Girls vs Zombies Editor"
 APP_TITLE = "植物娘大战僵尸存档修改器"
 
