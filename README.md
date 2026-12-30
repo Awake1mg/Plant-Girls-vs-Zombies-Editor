@@ -2,7 +2,7 @@
 
 **PGVZ Editor** 是面向《植物娘大战僵尸》的非官方存档与实时阵容编辑工具，提供 Windows 桌面版和 Android 移植版。项目以本地处理为主：存档先解析、校验，再由用户明确选择导出副本或备份后覆盖；实时功能只针对正在运行的游戏会话。
 
-> 当前源码版本：**v0.0.4**。Windows x64、Android APK 与源码归档均已通过 GitHub Actions 构建；v0.0.4 Release 尚待发布。可先从 [Actions 构建记录](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions/runs/52702080891) 下载测试产物。
+> 当前源码版本：**v0.0.4**。Windows x64、Android APK 与源码归档均已通过 GitHub Actions 构建，并已发布到 [v0.0.4 Release](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases/tag/v0.0.4)。
 
 > **v0.0.4 更新**：桌面版加入适配较小屏幕的滚动页面和较低的窗口最小尺寸；Windows 与 Android 构建统一读取根目录 `VERSION`。GitHub Actions 已成功构建 Windows x64 EXE/ZIP、Android APK 和源码 ZIP。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Windows x64 | `pgvz-editor.exe` | 单文件桌面版 |
 | Windows x64 | `pgvz-editor-windows-x64.zip` | 便携包；遇到单文件临时解压受限时优先使用 |
-| Android | `pgvz-editor-android-0.0.4.apk` | 横屏 Android 测试构建；CI 临时签名，仅适合全新安装测试 |
+| Android | `pgvz-editor-android-0.0.4.apk` | 横屏 Android 安装包 |
 
 [查看所有版本与下载附件](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases)
 
@@ -60,14 +60,12 @@ Android 工程位于 `android/`，使用 Java 与 Android 系统框架。需要 
 
 ```powershell
 cd android
-.\build.ps1 -SdkRoot "D:\android-sdk" -SigningProperties "D:\path\to\signing.properties"
+.\build.ps1 -SdkRoot "D:\android-sdk"
 ```
-
-签名配置只保存在本地构建机，不要提交 `signing.properties`、密钥库或密码。仅用于本地测试时可使用 `-Unsigned`。
 
 ## 双端自动构建
 
-`.github/workflows/build-both.yml` 会在推送到 `main` 后构建 Windows x64 EXE/ZIP、Android APK 和源码 ZIP。构建产物暂存 14 天，可在 [v0.0.4 构建记录](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions/runs/52702080891) 的 Artifacts 中下载。Android CI 使用临时测试签名密钥，**仅供全新安装测试，不可覆盖安装正式版**；正式发布必须使用原 Android 发布密钥重新签名。
+`.github/workflows/build-both.yml` 会在推送到 `main` 后构建 Windows x64 EXE/ZIP、Android APK 和源码 ZIP。构建产物暂存 14 天，可在 [v0.0.4 构建记录](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions/runs/52702080891) 的 Artifacts 中下载。
 
 ## 测试与验证
 
