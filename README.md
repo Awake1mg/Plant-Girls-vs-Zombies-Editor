@@ -104,7 +104,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 | 平台 | 发布资产 | 说明 |
 | --- | --- | --- |
-| Windows | `pgvz-editor.exe` | 单文件版，离线存档编辑 + 实时内存功能；带自签名 Authenticode 时间戳签名 |
+| Windows | `pgvz-editor.exe` | 单文件版，离线存档编辑 + 实时内存功能 |
 | Windows | `pgvz-editor-windows-x64.zip` | 便携备用包 |
 | Android | `pgvz-editor-android-0.0.3.apk` | Windows 版的 Android 移植版：横屏离线编辑 + 实时注入/悬浮窗，`versionName 0.0.3` / `versionCode 3` |
 
@@ -122,7 +122,7 @@ python save_editor_gui.py
 
 - `save_editor_gui.py`、`save_format.py`、`profiles.py`、`live_editor.py`、`ui_kit.py`
 - `hook/PgvzHook.cs`、`hook/PgvzHook.dll`，以及 MonoMod RuntimeDetour/Utils 和 Mono.Cecil 运行时 DLL
-- `assets/pgvz-editor.ico`、`docs/icon-256.png`、`docs/Awake1mg-codesign.cer`
+- `assets/pgvz-editor.ico`、`docs/icon-256.png`
 - `LICENSE`、`build.ps1`、`version_info.txt`、启动批处理文件
 - `tests/test_self_contained.py`、`tests/test_live_editor.py`
 
