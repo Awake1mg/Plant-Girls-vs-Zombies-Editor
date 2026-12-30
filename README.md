@@ -40,14 +40,14 @@ Android 版是 Windows 版的 Android 移植：沿用 Windows 版的深绿色侧
 
 ### Android 实机验证
 
-在已连接的 **Xiaomi Pad 5 Pro（型号 M2105K81AC，Android 13 / API 33，360 dpi）** 上安装并实际运行了签名后的 `pgvz-editor-android-0.0.3.apk`，离线测试使用仓库生成的合成存档，实时测试使用本机安装的 Android 游戏：
+在已连接的 **Xiaomi Pad 5 Pro（型号 M2105K81AC，Android 13 / API 33，360 dpi）** 上安装并实际运行了 `pgvz-editor-android-0.0.3.apk`，离线测试使用仓库生成的合成存档，实时测试使用本机安装的 Android 游戏：
 
 - 横屏冷启动、重新安装后启动，以及从系统文件选择器返回应用时均保持横屏；界面正常显示，日志中无崩溃。
 - 通过系统文件选择器分别载入合成的新版与旧版 `userN.dat`，均显示“格式校验通过”并正确回填字段。
 - 在实机把金币从 `100` 改为 `654321` 后点击“导出修改副本…”：导出文件重新解析为正确金币值、结尾校验 `777`，并与桌面版 Python 解析器计算出的期望结果**逐字节一致**，原文件哈希未变。
 - 在实机把金币改为 `777777` 并确认“备份并覆盖原档…”：覆盖后的文件与 Python 期望结果**逐字节一致**；应用专属备份目录中的备份与原始合成存档**逐字节一致**，可用于回滚。
 - 在实机切换解锁开关并使用“一键补满”，界面正确显示 3 项草稿修改；编辑时出现软键盘，内容区自适应压缩并可继续操作。
-- 离线验证结束后已清除设备上的合成测试文件和应用测试数据，只保留已签名的正式 APK；测试未上传任何个人存档。
+- 离线验证结束后已清除设备上的合成测试文件和应用测试数据，只保留正式 APK；测试未上传任何个人存档。
 - 实机进入 Android 游戏后，实时注入页自动显示“已连接 · 对局中”，读到阳光、植物/僵尸计数及实时卡槽。点击编辑器自己的“写入无限阳光 9990”，通过游戏进程内 IronPython 执行后回读为 `9990`，再切回游戏确认阳光从 `150` 变为 `9990`。
 - 在编辑器里选择卡槽 1 与“向日葵”并点击“写入所选卡槽”，实时状态变为“当前实时卡槽：1 向日葵”，游戏内种子包由豌豆射手变为向日葵（阳光花费显示 50），无崩溃。
 - 开启悬浮修改窗后，可拖动的“修”悬浮球覆盖在游戏画面之上；展开面板自动显示“已自动连接 · 对局中 · 阳光 9990”。点悬浮窗“无限阳光”，游戏阳光从 `150` 回到 `9990`；点“写入全部实时卡槽”，游戏卡槽图标变为向日葵且悬浮窗显示已写入 1 个实时卡槽。验证游戏内自动检测覆盖了启动加载、主菜单与进入对局过程。
@@ -130,16 +130,14 @@ python save_editor_gui.py
 
 ### Android 版从源码构建
 
-Android 工程位于 `android/`，使用纯 Java 与 Android 系统框架实现，不依赖 Gradle、AndroidX 或第三方库。构建需要 JDK 17+、Android SDK `platforms;android-35` 与 `build-tools;35.0.1`。构建脚本会依次运行 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`：
+Android 工程位于 `android/`，使用纯 Java 与 Android 系统框架实现，不依赖 Gradle、AndroidX 或第三方库。构建需要 JDK 17+、Android SDK `platforms;android-35` 与 `build-tools;35.0.1`。构建脚本会依次运行 `aapt2`、`javac`、`d8`、`zipalign`：
 
 ```powershell
 cd android
-.\build.ps1 -SdkRoot "D:\android-sdk" -SigningProperties "D:\path\to\signing.properties"
+.\build.ps1 -SdkRoot "D:\android-sdk"
 ```
 
-- `signing.properties` 包含 `storeFile`、`storeType`、`storePassword`、`keyAlias`、`keyPassword`，仅保存在构建机本地，不随仓库提交；本地测试可用 `.\build.ps1 -Unsigned` 跳过签名。
 - 输出为 `android\dist\pgvz-editor-android-0.0.3.apk`。核心源码在 `android/app/src/main/java/com/awake1mg/pgvz/`：`MainActivity.java` 为四个横屏页面，`SaveFormat.java` 为离线存档解析/写回，`LiveBridge.java` 为回环 WebSocket 与 IronPython 脚本，`FloatingModService.java` 为可拖动的前台悬浮修改窗；界面预览在 `docs/android-preview-*.png`。
-- 正式 APK 使用独立的 Android 发布密钥（证书 `CN=Awake1mg, OU=pgvz-editor, O=Awake1mg, C=CN`）签名，APK 签名方案 v2 + v3 验证通过；证书 SHA-256 指纹为 `46:1D:15:79:F9:8C:CB:92:46:1E:79:3C:06:20:D6:5E:7C:D5:71:C1:91:0B:AC:41:24:40:74:76:48:24:B5:FB`，公钥证书见 `docs/pgvz-editor-android-cert.pem`。
 
 本工具是非官方粉丝作品，与游戏开发商及发行商无关。
 若有侵权，请联系删除。
