@@ -147,7 +147,7 @@ class LiveEditorTests(unittest.TestCase):
             ).group(1),
         }
         android_build = (ROOT / "android/build.ps1").read_text(encoding="utf-8")
-        self.assertIn('..\\\\VERSION', android_build)
+        self.assertIn('VERSION\") -Raw', android_build)
         self.assertIn('"--version-name", $version', android_build)
         for place, found in places.items():
             self.assertEqual(found, version, f"{place} != VERSION")
