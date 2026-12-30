@@ -92,3 +92,26 @@ jobs:
           path: android/dist/pgvz-editor-android-*.apk
           if-no-files-found: error
           retention-days: 14
+
+
+  source:
+    name: Source code archive
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create source ZIP
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=PGVZ-Editor-v0.0.4/ HEAD > dist/pgvz-editor-v0.0.4-source.zip
+
+      - name: Upload source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: pgvz-editor-source
+          path: dist/pgvz-editor-v0.0.4-source.zip
+          if-no-files-found: error
+          retention-days: 14
