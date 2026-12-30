@@ -4,6 +4,13 @@
 
 > 当前仓库版本：**v0.0.3**。请从 [GitHub Releases](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases) 下载对应平台的预构建文件。源码更新不代表安装包已同步更新；以 Release 附件和版本说明为准。
 
+<p align="center">
+  <img src="docs/ui-preview-live.png" width="49%" alt="Windows 桌面版阵容编辑器预览">
+  <img src="docs/android-preview-live.png" width="49%" alt="Android 版实时编辑页面预览">
+</p>
+
+> **主分支源码补充**：桌面版已加入适配较小屏幕的滚动页面和较低的窗口最小尺寸。该源码改动尚未打包进 v0.0.3 的历史附件；请等待后续新版安装包。
+
 ## 下载
 
 | 平台 | 文件 | 说明 |
