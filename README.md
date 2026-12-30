@@ -2,14 +2,14 @@
 
 **PGVZ Editor** 是面向《植物娘大战僵尸》的非官方存档与实时阵容编辑工具，提供 Windows 桌面版和 Android 移植版。项目以本地处理为主：存档先解析、校验，再由用户明确选择导出副本或备份后覆盖；实时功能只针对正在运行的游戏会话。
 
-> 当前仓库版本：**v0.0.3**。请从 [GitHub Releases](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases) 下载对应平台的预构建文件。源码更新不代表安装包已同步更新；以 Release 附件和版本说明为准。
+> 当前源码版本：**v0.0.4（双端构建验证中）**；当前可下载的稳定版仍为 **v0.0.3**。请从 [GitHub Releases](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/releases) 下载稳定版。源码版本更新不代表安装包已发布；以 Release 附件和版本说明为准。
 
 <p align="center">
   <img src="docs/ui-preview-live.png" width="49%" alt="Windows 桌面版阵容编辑器预览">
   <img src="docs/android-preview-live.png" width="49%" alt="Android 版实时编辑页面预览">
 </p>
 
-> **主分支源码补充**：桌面版已加入适配较小屏幕的滚动页面和较低的窗口最小尺寸。该源码改动尚未打包进 v0.0.3 的历史附件；请等待后续新版安装包。
+> **v0.0.4 源码改动**：桌面版加入适配较小屏幕的滚动页面和较低的窗口最小尺寸；Windows 与 Android 构建现在统一读取根目录 `VERSION`。双端安装包正在由 GitHub Actions 构建，尚未替换 v0.0.3 稳定版附件。
 
 ## 下载
 
@@ -61,7 +61,7 @@ python save_editor_gui.py
 
 ## Android 从源码构建
 
-Android 工程位于 `android/`，使用 Java 与 Android 系统框架。需要 JDK 17+、Android SDK Platform 35 和 Build Tools 35.0.1。
+Android 工程位于 `android/`，使用 Java 与 Android 系统框架。需要 JDK 17+、Android SDK Platform 35 和 Build Tools 35.0.1。构建脚本自动读取根目录 `VERSION`，同步 APK 文件名、versionName 与 versionCode。
 
 ```powershell
 cd android
@@ -69,6 +69,10 @@ cd android
 ```
 
 签名配置只保存在本地构建机，不要提交 `signing.properties`、密钥库或密码。仅用于本地测试时可使用 `-Unsigned`。
+
+## 双端自动构建
+
+`.github/workflows/build-both.yml` 会在推送到 `main` 后分别构建 Windows x64 EXE/ZIP 和 Android APK，并运行 Windows 公开测试。Actions 构建产物暂存 14 天，可在 [Actions](https://github.com/Awake1mg/Plant-Girls-vs-Zombies-Editor/actions) 对应运行记录的 Artifacts 中下载。Android CI 使用临时测试签名密钥，**仅供全新安装测试，不可覆盖安装正式版**；正式发布必须使用原 Android 发布密钥重新签名。
 
 ## 测试与验证
 
