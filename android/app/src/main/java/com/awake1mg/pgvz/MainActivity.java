@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 植物娘大战僵尸存档修改器 · Android 离线版 0.0.3
+ * 植物娘大战僵尸存档修改器 · Android 离线版 0.0.4
  *
  * Pure framework UI (no third-party libraries). The Android edition edits
  * offline user*.dat player profiles through the Storage Access Framework.
@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
         View spacer = new View(this);
         side.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
         side.addView(label("PGVZ Editor", 12.5f, 0xFFDCEFE5, true));
-        side.addView(label("v0.0.3 · 仅在本机运行", 11, SIDEBAR_MUTED, false), lp(-2, -2, 0, 3, 0, 0));
+        side.addView(label("v0.0.4 · 仅在本机运行", 11, SIDEBAR_MUTED, false), lp(-2, -2, 0, 3, 0, 0));
         return side;
     }
 
