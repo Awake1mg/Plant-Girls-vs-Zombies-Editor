@@ -46,6 +46,7 @@ from ui_kit import (
     PillButton,
     _round_rect,
     configure_ttk,
+    ScrollableFrame,
 )
 
 __version__ = "0.0.3"
@@ -364,9 +365,12 @@ class SaveEditorApp(tk.Tk):
                 )
 
     def _new_tab(self, key: str) -> tk.Frame:
-        frame = tk.Frame(self._page_host, bg=CARD, padx=28, pady=20)
-        frame.grid(row=0, column=0, sticky="nsew")
-        self._pages[key] = frame
+        scroll_page = ScrollableFrame(self._page_host, background=CARD)
+        scroll_page.grid(row=0, column=0, sticky="nsew")
+        self._scrollable_pages.append(scroll_page)
+        frame = tk.Frame(scroll_page.content, bg=CARD, padx=28, pady=20)
+        frame.pack(fill="both", expand=True, anchor="nw")
+        self._pages[key] = scroll_page
         return frame
 
     def _build_notebook(self) -> None:
@@ -378,12 +382,18 @@ class SaveEditorApp(tk.Tk):
         self._page_host.grid_columnconfigure(0, weight=1)
         self._pages: dict[str, tk.Frame] = {}
         self.current_page: str | None = None
-        self.memory_panel = LiveMemoryPanel(self._page_host, RESOURCE_DIR, APP_DIR)
-        self.memory_panel.grid(row=0, column=0, sticky="nsew")
-        self._pages["live"] = self.memory_panel  # type: ignore[assignment]
+        self._scrollable_pages: list[ScrollableFrame] = []
+        live_page = ScrollableFrame(self._page_host, background=CARD)
+        live_page.grid(row=0, column=0, sticky="nsew")
+        self._scrollable_pages.append(live_page)
+        self.memory_panel = LiveMemoryPanel(live_page.content, RESOURCE_DIR, APP_DIR)
+        self.memory_panel.pack(fill="x", expand=True)
+        self._pages["live"] = live_page
         self._build_resources_tab(self._new_tab("resources"))
         self._build_unlocks_tab(self._new_tab("unlocks"))
         self._build_independent_tab(self._new_tab("save"))
+        for scroll_page in self._scrollable_pages:
+            scroll_page.bind_mousewheel()
         self._show_page("live")
 
     def _show_page(self, key: str) -> None:

@@ -511,3 +511,62 @@ class ToggleCard(tk.Frame):
             return
         if self.command is not None:
             self.command()
+
+
+class ScrollableFrame(tk.Frame):
+    """A width-responsive frame with a vertical scrollbar and mouse-wheel support."""
+
+    def __init__(self, parent: tk.Misc, *, background: str = CARD) -> None:
+        super().__init__(parent, bg=background)
+        self.canvas = tk.Canvas(
+            self, bg=background, highlightthickness=0, bd=0,
+            yscrollincrement=24,
+        )
+        self.scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.scrollbar.grid(row=0, column=1, sticky="ns")
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+
+        self.content = tk.Frame(self.canvas, bg=background)
+        self._window = self.canvas.create_window(
+            (0, 0), window=self.content, anchor="nw"
+        )
+        self.content.bind("<Configure>", self._update_scroll_region, add="+")
+        self.canvas.bind(
+            "<Configure>",
+            lambda event: self.canvas.itemconfigure(self._window, width=event.width),
+            add="+",
+        )
+
+    def _update_scroll_region(self, _event=None) -> None:
+        try:
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        except tk.TclError:
+            pass
+
+    def bind_mousewheel(self) -> None:
+        """Bind scrolling to the completed page subtree after its widgets exist."""
+        def bind_tree(widget: tk.Misc) -> None:
+            widget.bind("<MouseWheel>", self._on_mousewheel, add="+")
+            widget.bind("<Button-4>", self._on_mousewheel, add="+")
+            widget.bind("<Button-5>", self._on_mousewheel, add="+")
+            for child in widget.winfo_children():
+                bind_tree(child)
+
+        bind_tree(self.content)
+        self.canvas.bind("<MouseWheel>", self._on_mousewheel, add="+")
+        self.canvas.bind("<Button-4>", self._on_mousewheel, add="+")
+        self.canvas.bind("<Button-5>", self._on_mousewheel, add="+")
+
+    def _on_mousewheel(self, event) -> str:
+        if getattr(event, "num", None) == 4:
+            units = -3
+        elif getattr(event, "num", None) == 5:
+            units = 3
+        else:
+            delta = int(getattr(event, "delta", 0))
+            units = -int(delta / 120) if abs(delta) >= 120 else (-1 if delta > 0 else 1)
+        self.canvas.yview_scroll(units, "units")
+        return "break"
