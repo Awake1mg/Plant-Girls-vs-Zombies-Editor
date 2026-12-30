@@ -6,8 +6,6 @@
 - applicationId: com.awake1mg.pgvz / versionName 0.0.3 / versionCode 3
 - minSdk 24 / targetSdk 35 / compileSdk 35
 - 纯 Java + Android 系统框架，无 Gradle/AndroidX/第三方运行时依赖
-- APK 签名：v2=true, v3=true；证书 CN=Awake1mg, OU=pgvz-editor, O=Awake1mg, C=CN
-- 签名证书 SHA-256: 46:1D:15:79:F9:8C:CB:92:46:1E:79:3C:06:20:D6:5E:7C:D5:71:C1:91:0B:AC:41:24:40:74:76:48:24:B5:FB
 - APK 大小：82,410 字节
 - APK SHA-256：236e95476bb7ea11eabd9f0965cb7cde14b4c8bbba147d6b00ca8f6bba9bfaac
 
@@ -21,7 +19,7 @@
 
 Android 实机
 - 设备：Xiaomi Pad 5 Pro（Xiaomi M2105K81AC），Android 13 / API 33，360 dpi。
-- 通过 adb 安装签名 APK 成功；dumpsys package 显示 versionName=0.0.3 / versionCode=3。
+- 通过 adb 安装 APK 成功；dumpsys package 显示 versionName=0.0.3 / versionCode=3。
 - 冷启动强制横屏（2560×1600），无 FATAL EXCEPTION / AndroidRuntime 崩溃；重新安装后启动、从文件选择器返回仍为横屏。
 - 系统文件选择器分别载入仓库生成的合成新版与旧版 userN.dat，均显示“格式校验通过”。
 
